@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 640" width="1080" height="640" font-family="-apple-system, 'Hiragino Sans', 'PingFang SC', 'Yu Gothic UI', 'Microsoft YaHei', sans-serif" font-size="12" role="img" aria-labelledby="t d">
+  <title id="t">工場間物流フローマップ 数据流</title>
+  <desc id="d">Excel 源数据经 Notebook 校验、汇总、取路线后生成单个 HTML，再由服务器加上登录、保存和日志后提供给浏览器；修改通过导出 Excel 和经由地文件回到源数据。</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#52514e"/></marker>
+    <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3541e"/></marker>
+  </defs>
+  <rect width="1080" height="640" fill="#ffffff"/>
+
+  <!-- 列标题 -->
+  <g font-size="13" font-weight="700" fill="#1c1c1a">
+    <text x="130" y="30" text-anchor="middle">① 源数据（Excel）</text>
+    <text x="385" y="30" text-anchor="middle">② Notebook</text>
+    <text x="675" y="30" text-anchor="middle">③ 产出（出力/）</text>
+    <text x="945" y="30" text-anchor="middle">④ 服务器（server/）</text>
+  </g>
+
+  <!-- ① 源数据 -->
+  <g fill="#eef3fb" stroke="#2a78d6">
+    <rect x="40" y="60" width="180" height="44" rx="6"/>
+    <rect x="40" y="114" width="180" height="44" rx="6"/>
+    <rect x="40" y="168" width="180" height="44" rx="6"/>
+    <rect x="40" y="250" width="180" height="44" rx="6" stroke-dasharray="5 3"/>
+  </g>
+  <g fill="#1c1c1a" text-anchor="middle">
+    <text x="130" y="79">輸送ルート_version2.xlsx</text><text x="130" y="95" fill="#52514e" font-size="11">経路（M-NO・中継・便コード・荷量）</text>
+    <text x="130" y="133">便情報version2.xlsx</text><text x="130" y="149" fill="#52514e" font-size="11">便（車格・費用・輸送手段）</text>
+    <text x="130" y="187" font-size="10.5">Site_Location_Data_version2.xlsx</text><text x="130" y="203" fill="#52514e" font-size="11">拠点（緯度・経度）</text>
+    <text x="130" y="269">道路ルート_経由地.json</text><text x="130" y="285" fill="#52514e" font-size="11">人工指定的必经点（可选）</text>
+  </g>
+
+  <!-- ② Notebook -->
+  <rect x="260" y="46" width="250" height="264" rx="8" fill="#f7f5fe" stroke="#6250d6"/>
+  <g fill="#ffffff" stroke="#6250d6">
+    <rect x="280" y="64" width="210" height="44" rx="6"/>
+    <rect x="280" y="124" width="210" height="44" rx="6"/>
+    <rect x="280" y="184" width="210" height="44" rx="6"/>
+    <rect x="280" y="244" width="210" height="44" rx="6"/>
+  </g>
+  <g fill="#1c1c1a" text-anchor="middle">
+    <text x="385" y="83">1. 读取与校验</text><text x="385" y="99" fill="#52514e" font-size="11">拆成 経路 / 区間；有エラー即停止</text>
+    <text x="385" y="143">2. 汇总</text><text x="385" y="159" fill="#52514e" font-size="11">据点・区間・便的荷量与费用</text>
+    <text x="385" y="203">3. 取路线</text><text x="385" y="219" fill="#52514e" font-size="11">按 出发地＋到达地＋輸送手段</text>
+    <text x="385" y="263">4. 嵌入模板，合成 HTML</text><text x="385" y="279" fill="#52514e" font-size="11">数据以 JSON 形式写进页面</text>
+  </g>
+  <g fill="#f4f4f1" stroke="#77766f">
+    <rect x="280" y="340" width="210" height="44" rx="6"/>
+    <rect x="280" y="404" width="210" height="76" rx="6"/>
+  </g>
+  <g fill="#1c1c1a" text-anchor="middle">
+    <text x="385" y="359">道路ルート_cache.json</text><text x="385" y="375" fill="#52514e" font-size="11">缓存；坐标变了自动失效</text>
+    <text x="385" y="423">路线来源</text>
+    <text x="385" y="441" fill="#52514e" font-size="11">OSRM（道路）</text>
+    <text x="385" y="456" fill="#52514e" font-size="11">OpenRailRouting（铁路）</text>
+    <text x="385" y="471" fill="#52514e" font-size="11">searoute（航路，本机计算）</text>
+  </g>
+
+  <!-- ③ 产出 -->
+  <g fill="#e9f6ef" stroke="#1b8f63">
+    <rect x="580" y="124" width="190" height="44" rx="6"/>
+    <rect x="580" y="240" width="190" height="52" rx="6"/>
+  </g>
+  <rect x="580" y="340" width="190" height="44" rx="6" fill="#ffffff" stroke="#77766f"/>
+  <g fill="#1c1c1a" text-anchor="middle">
+    <text x="675" y="143">物流フローマップ_集計.xlsx</text><text x="675" y="159" fill="#52514e" font-size="11">全件汇总表</text>
+    <text x="675" y="261">物流フローマップ.html</text><text x="675" y="278" fill="#52514e" font-size="11">仪表盘＋全部数据，单个文件</text>
+    <text x="675" y="359">直接双击打开</text><text x="675" y="375" fill="#52514e" font-size="11">不经服务器，无需登录</text>
+  </g>
+
+  <!-- ④ 服务器 -->
+  <rect x="830" y="46" width="230" height="318" rx="8" fill="#fef6f1" stroke="#d9581f"/>
+  <g fill="#ffffff" stroke="#d9581f">
+    <rect x="846" y="64" width="198" height="44" rx="6"/>
+    <rect x="846" y="124" width="198" height="44" rx="6"/>
+    <rect x="846" y="184" width="198" height="44" rx="6"/>
+  </g>
+  <g fill="#f4f4f1" stroke="#77766f">
+    <rect x="846" y="246" width="198" height="48" rx="6"/>
+    <rect x="846" y="304" width="198" height="44" rx="6"/>
+  </g>
+  <rect x="846" y="400" width="198" height="52" rx="6" fill="#ffffff" stroke="#1c1c1a"/>
+  <g fill="#1c1c1a" text-anchor="middle">
+    <text x="945" y="83">登录与角色检查</text><text x="945" y="99" fill="#52514e" font-size="11">閲覧者 ⊂ 編集者 ⊂ 管理者</text>
+    <text x="945" y="143">发送 HTML</text><text x="945" y="159" fill="#52514e" font-size="11">换成最新数据，注入登录身份</text>
+    <text x="945" y="203">保存修改</text><text x="945" y="219" fill="#52514e" font-size="11">核对密码 → 逐字段比较 → 写日志</text>
+    <text x="945" y="265">data/current.json ・ history/</text><text x="945" y="282" fill="#52514e" font-size="11">已保存的修改和各次旧版本</text>
+    <text x="945" y="323">data/app.db</text><text x="945" y="339" fill="#52514e" font-size="11">账户 ・ 操作日志</text>
+    <text x="945" y="421">浏览器</text><text x="945" y="438" fill="#52514e" font-size="11">查看 ・ 编辑 ・ 修改道路路线</text>
+  </g>
+
+  <!-- 数据流（实线） -->
+  <g fill="none" stroke="#52514e" stroke-width="1.5" marker-end="url(#a)">
+    <path d="M220 82H250V80H280"/>
+    <path d="M220 136H250V86H280"/>
+    <path d="M220 190H256V92H280"/>
+    <path d="M220 272H250V206H280"/>
+    <path d="M385 108V124"/>
+    <path d="M385 168V184"/>
+    <path d="M385 228V244"/>
+    <path d="M490 146H580"/>
+    <path d="M490 266H580"/>
+    <path d="M675 292V340"/>
+    <path d="M770 266H800V146H846"/>
+    <path d="M945 108V124"/>
+    <path d="M945 228V246"/>
+    <path d="M1044 206H1052V326H1044"/>
+  </g>
+  <g fill="none" stroke="#52514e" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)">
+    <path d="M490 200H530V362H490"/>
+    <path d="M490 212H544V442H490"/>
+    <path d="M945 364V400"/>
+    <path d="M846 270H822V160H846" stroke-dasharray="2 3"/>
+  </g>
+
+  <!-- 人工回写（虚线） -->
+  <g fill="none" stroke="#b3541e" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#b)">
+    <path d="M846 432H800V540H130V294"/>
+    <path d="M945 452V590H22V82H40"/>
+  </g>
+  <g fill="#b3541e" font-size="11">
+    <text x="470" y="533" text-anchor="middle">「経由地を保存」下载文件，放进 輸送ルート/ 文件夹</text>
+    <text x="470" y="583" text-anchor="middle">「Excel保存」导出后替换源文件，再运行 Notebook（Excel 始终是唯一的源头）</text>
+  </g>
+
+  <!-- 图例 -->
+  <g font-size="11" fill="#52514e">
+    <path d="M40 620H80" stroke="#52514e" stroke-width="1.5" marker-end="url(#a)"/><text x="88" y="624">程序自动的数据流</text>
+    <path d="M230 620H270" stroke="#b3541e" stroke-width="1.5" stroke-dasharray="6 4" marker-end="url(#b)"/><text x="278" y="624">需要人手操作的回写</text>
+    <text x="440" y="624">Notebook 重新运行后，服务器改用新的 HTML，原先保存的修改移入 history/</text>
+  </g>
+</svg>
