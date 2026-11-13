@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}操作ログ{% endblock %}
+{% block body %}
+<form class="card row" method="get">
+  <div><label for="f-user">ユーザー</label><select id="f-user" name="user"><option value="">すべて</option>{% for u in users %}<option {{ 'selected' if args.get('user') == u }}>{{ u }}</option>{% endfor %}</select></div>
+  <div><label for="f-action">操作</label><select id="f-action" name="action"><option value="">すべて</option>{% for a in actions %}<option {{ 'selected' if args.get('action') == a }}>{{ a }}</option>{% endfor %}</select></div>
+  <div><label for="f-q">内容を検索</label><input id="f-q" name="q" value="{{ args.get('q', '') }}"></div>
+  <button class="primary">絞り込む</button>
+  <a href="{{ url_for('audit_log_csv', **args) }}">CSVで保存</a>
+</form>
+<div class="card">
+  <div class="scroll"><table>
+    <tr><th>日時</th><th>ユーザー</th><th>操作</th><th>内容</th></tr>
+    {% for e in entries %}
+    <tr><td class="nowrap">{{ e.at }}</td><td class="nowrap">{{ e.username }}</td><td class="nowrap">{{ e.action }}</td>
+      <td>{{ e.summary }}{% if e.lines %}<ul class="changes">{% for line in e.lines %}<li>{{ line }}</li>{% endfor %}</ul>{% endif %}</td></tr>
+    {% else %}
+    <tr><td colspan="4" class="hint">該当する記録はありません。</td></tr>
+    {% endfor %}
+  </table></div>
+  <p class="row">
+    {% set q = args.to_dict() %}{% set _ = q.pop('page', None) %}
+    {% if page > 1 %}<a href="{{ url_for('audit_log', page=page - 1, **q) }}">← 新しい記録</a>{% endif %}
+    {% if has_next %}<a href="{{ url_for('audit_log', page=page + 1, **q) }}">古い記録 →</a>{% endif %}
+  </p>
+</div>
+{% endblock %}

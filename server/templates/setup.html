@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}初期設定{% endblock %}
+{% block main_class %}narrow{% endblock %}
+{% block body %}
+<form class="card" method="post">
+  <h2>最初の管理者を作成</h2>
+  <p class="hint">この画面は、アカウントが一つもないときだけ表示されます。ここで作ったアカウントで、ほかのアカウントを追加できます。</p>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="field"><label for="username">ユーザー名（半角英数字 3～32文字）</label><input id="username" name="username" autocomplete="username" required autofocus></div>
+  <div class="field"><label for="password">パスワード（{{ min_password }}文字以上）</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="{{ min_password }}"></div>
+  <div class="field"><label for="confirm">パスワード（確認）</label><input id="confirm" name="confirm" type="password" autocomplete="new-password" required></div>
+  <p><button class="primary">作成</button></p>
+</form>
+{% endblock %}
