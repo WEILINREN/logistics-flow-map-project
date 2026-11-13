@@ -1,0 +1,2066 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工場間物流フローマップ</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{
+  color-scheme:light;
+  --page:#f4f4f1;--surface:#ffffff;--surface-2:#f8f8f6;--line:#e2e1dc;--line-strong:#c9c8c1;
+  --ink:#1c1c1a;--ink-2:#52514e;--ink-3:#77766f;
+  --flow-1:#a79ff0;--flow-2:#7e70e3;--flow-3:#6250d6;--flow-4:#3f2fa8;
+  --out:#2a78d6;--in:#eb6834;--relay:#1baf7a;--both:#52514e;
+  --error:#c62f2e;--warn:#a86f00;--info:#52514e;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--page);color:var(--ink);font:13px/1.5 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic UI","Meiryo",sans-serif;display:flex;flex-direction:column;min-height:760px}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--flow-3);outline-offset:1px}
+header.top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;padding:12px 16px 0}
+header.top h1{margin:0;font-size:17px;font-weight:650}
+header.top .meta{color:var(--ink-3);font-size:12px}
+#kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:8px;padding:10px 16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 11px;min-width:0}
+.kpi .label{color:var(--ink-2);font-size:11.5px}
+.kpi .value{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.3;white-space:nowrap}
+.kpi .value small{font-size:11.5px;font-weight:450;color:var(--ink-2);margin-left:3px}
+.kpi .note{color:var(--ink-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.layout{flex:1;display:grid;grid-template-columns:238px minmax(0,1fr);gap:10px;padding:0 16px 14px;min-height:0}
+aside{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 11px;overflow-y:auto;display:flex;flex-direction:column;gap:9px;min-height:0}
+aside .head{display:flex;justify-content:space-between;align-items:center}
+aside h2{margin:0;font-size:13px;font-weight:650}
+.link-btn{background:none;border:0;padding:0;color:var(--flow-4);font-size:12px;text-decoration:underline}
+#status{color:var(--ink-2);font-size:12px;font-variant-numeric:tabular-nums}
+details.check{border:1px solid var(--line);border-radius:6px}
+details.check summary{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;cursor:pointer;font-weight:550;list-style:none}
+details.check summary::-webkit-details-marker{display:none}
+details.check summary::after{content:"▾";color:var(--ink-3);margin-left:2px}
+details.check[open] summary::after{content:"▴"}
+details.check summary .count{margin-left:auto;color:var(--ink-3);font-weight:400;font-size:12px}
+details.check summary .count.on{color:var(--flow-4);font-weight:650}
+.check-body{padding:0 8px 7px}
+.check-body input[type=search]{width:100%;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;margin-bottom:5px;background:var(--surface)}
+.check-list{max-height:176px;overflow-y:auto}
+.check-list label{display:flex;gap:6px;align-items:flex-start;padding:2px 0;cursor:pointer;overflow-wrap:anywhere}
+.check-list input{margin:3px 0 0;accent-color:var(--flow-3);flex:none}
+.field-title{font-weight:550;margin-bottom:3px}
+.range{display:flex;align-items:center;gap:5px}
+.range input{width:100%;min-width:0;padding:4px 6px;border:1px solid var(--line-strong);border-radius:5px;background:var(--surface)}
+.toggle{display:flex;gap:6px;align-items:center;cursor:pointer}
+.toggle input{margin:0;accent-color:var(--flow-3)}
+main{background:var(--surface);border:1px solid var(--line);border-radius:8px;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
+nav.tabs{display:flex;gap:2px;padding:5px 8px 0;border-bottom:1px solid var(--line);overflow-x:auto;flex:none}
+nav.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:6px 12px;color:var(--ink-2);white-space:nowrap}
+nav.tabs button[aria-selected=true]{color:var(--ink);font-weight:650;border-color:var(--flow-3)}
+.panel{flex:1;min-height:0;display:none;overflow:auto}
+.panel.active{display:block}
+#panel-map.active{display:flex;flex-direction:column;overflow:hidden}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--line);flex:none}
+.seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:6px;overflow:hidden}
+.seg button{background:var(--surface);border:0;border-right:1px solid var(--line-strong);padding:3px 10px;color:var(--ink-2)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+#highlight-chip{display:none;align-items:center;gap:7px;max-width:100%;background:#eeecfb;border-radius:6px;padding:3px 8px;font-size:12px}
+#highlight-chip.on{display:inline-flex}
+#pick-chip{display:none;align-items:center;gap:7px;background:#fff3d6;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:600}
+#pick-chip.on{display:inline-flex}
+#map.picking{cursor:crosshair}
+#map.picking .leaflet-grab{cursor:crosshair}
+#map.picking path.leaflet-interactive{pointer-events:none}
+#map{flex:1;min-height:380px;background:#eef1f2}
+#map-fallback{padding:24px;color:var(--ink-2)}
+.flow-legend{background:rgba(255,255,255,.95);border:1px solid var(--line-strong);border-radius:6px;padding:7px 9px;font:12px/1.45 inherit;color:var(--ink)}
+.flow-legend b{font-weight:650}
+.flow-legend summary{cursor:pointer;font-weight:650;color:var(--ink-2)}
+.flow-legend details[open] summary{margin-bottom:3px}
+.flow-legend .row{display:flex;align-items:center;gap:7px;margin-top:3px;font-variant-numeric:tabular-nums}
+.flow-legend .line{width:34px;flex:none;border-radius:4px}
+.flow-legend .roles{display:grid;grid-template-columns:auto auto;gap:0 10px}
+.flow-legend .dot{width:10px;height:10px;border-radius:50%;flex:none;border:1px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.2)}
+.site-label{color:var(--ink);font-size:11.5px;font-weight:600;line-height:16px;white-space:nowrap;pointer-events:none;text-shadow:-1px -1px 0 #fff,1px -1px 0 #fff,-1px 1px 0 #fff,1px 1px 0 #fff,0 0 3px #fff}
+.leaflet-container{font:inherit}
+.tile-muted{filter:saturate(.4) brightness(1.04)}
+.leaflet-popup-content{margin:10px 12px;line-height:1.4}
+.popup h3{margin:12px 0 4px;font-size:13px;font-weight:650}
+.popup table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:12px}
+.popup th,.popup td{border:1px solid #55544f;padding:4px 6px;text-align:left;font-weight:400;overflow-wrap:anywhere;vertical-align:middle}
+.popup th{background:var(--surface-2);color:var(--ink)}
+.popup th.c{text-align:center}
+.popup .route-link{background:none;border:0;padding:0;text-align:left;color:var(--flow-4);text-decoration:underline;cursor:pointer;font-size:12px}
+.popup .site-action{margin-top:8px}
+.section{padding:12px 14px 18px}
+.section h3{margin:0 0 2px;font-size:14px;font-weight:650}
+.section .sub{margin:0 0 10px;color:var(--ink-2);font-size:12px}
+.chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(390px,1fr));gap:18px 26px}
+.chart-legend{display:flex;gap:12px;flex-wrap:wrap;margin:0 0 7px;color:var(--ink-2);font-size:12px}
+.chart-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.bar-row{display:grid;grid-template-columns:minmax(90px,42%) minmax(0,1fr) 58px;align-items:center;gap:7px;padding:2.5px 0;border-radius:3px}
+.bar-row.click{cursor:pointer}
+.bar-row.click:hover{background:var(--surface-2)}
+.bar-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+.bar-track{display:flex;gap:2px;height:14px;align-items:stretch}
+.bar-seg{height:100%;min-width:1px}
+.bar-seg:last-child{border-radius:0 4px 4px 0}
+.bar-value{text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.dumb-row{display:grid;grid-template-columns:62px minmax(0,1fr) 54px;align-items:center;gap:7px;padding:3px 0}
+.dumb-track{position:relative;height:14px;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+.dumb-link{position:absolute;top:6px;height:2px;background:var(--line-strong)}
+.dumb-dot{position:absolute;top:2px;width:10px;height:10px;border-radius:50%;margin-left:-5px;box-shadow:0 0 0 2px var(--surface)}
+.dumb-axis{position:relative;height:16px;margin-left:69px;margin-right:61px;color:var(--ink-3);font-size:11px}
+.dumb-axis span{position:absolute;transform:translateX(-50%)}
+.table-wrap{overflow:auto;border:1px solid var(--line);border-radius:6px;max-height:560px}
+table.data{border-collapse:separate;border-spacing:0;width:100%;font-size:12px}
+table.data th{position:sticky;top:0;background:var(--surface-2);border-bottom:1px solid var(--line-strong);padding:5px 8px;text-align:left;font-weight:600;white-space:nowrap;z-index:1}
+table.data th button{background:none;border:0;padding:0;font-weight:600;white-space:nowrap}
+table.data td{border-bottom:1px solid var(--line);padding:4px 8px;vertical-align:top}
+table.data .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.data th.num{text-align:right}
+table.data tr.click{cursor:pointer}
+table.data tr.click:hover td{background:#f3f2fc}
+table.od td,table.od th{border:1px solid var(--line);padding:3px 5px;text-align:right;font-variant-numeric:tabular-nums;font-size:11.5px;background:var(--surface)}
+table.od{border-collapse:collapse}
+table.od th{font-weight:500;white-space:nowrap}
+table.od th.col{writing-mode:vertical-rl;text-align:left;padding:5px 2px;vertical-align:bottom;height:92px}
+table.od th.row{text-align:left}
+.toolbar .spacer{flex:1}
+#panel-edit.active{display:flex;flex-direction:column;overflow:auto}
+.edit-head{padding:9px 12px 7px;flex:none;display:flex;flex-direction:column;gap:7px}
+.edit-row{display:flex;flex-wrap:wrap;gap:7px 10px;align-items:center}
+.edit-row input[type=search]{padding:3px 8px;border:1px solid var(--line-strong);border-radius:6px;width:190px;background:var(--surface)}
+.btn.primary{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.primary:hover{background:#3a3a37}
+.btn:disabled{opacity:.45;cursor:default}
+.edit-note{color:var(--ink-2);font-size:12px}
+.edit-note b{color:var(--ink)}
+#edit-status{font-size:12px;font-variant-numeric:tabular-nums}
+.edit-wrap{flex:1;min-height:220px;overflow:auto;border-top:1px solid var(--line)}
+table.edit{border-collapse:separate;border-spacing:0;font-size:12px}
+table.edit th{position:sticky;top:0;z-index:2;background:var(--surface-2);border-bottom:1px solid var(--line-strong);padding:5px 7px;text-align:left;font-weight:600;white-space:nowrap}
+table.edit td{border-bottom:1px solid var(--line);padding:2px;vertical-align:middle}
+table.edit td.rownum{color:var(--ink-3);text-align:right;padding:0 6px;font-variant-numeric:tabular-nums}
+table.edit td.acts{white-space:nowrap;padding:0 6px}
+table.edit input{width:100%;min-width:0;border:1px solid transparent;border-radius:4px;padding:3px 5px;background:transparent;font-size:12px}
+table.edit input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+table.edit input:hover{border-color:var(--line-strong)}
+table.edit input:focus{border-color:var(--flow-3);background:#fff;outline:none}
+table.edit input.err{border-color:var(--error);background:#fdeeee}
+table.edit input.warn{border-color:#d9a400;background:#fdf6e3}
+table.edit tr.excluded td.rownum{color:var(--error);font-weight:700}
+.mini{background:none;border:0;padding:1px 4px;color:var(--flow-4);text-decoration:underline;font-size:12px;white-space:nowrap}
+.mini.del{color:var(--error)}
+label.btn{display:inline-block;cursor:pointer}
+.import-bar b{font-weight:650}
+#import-box:empty{display:none}
+.import-card{border:1px solid var(--line-strong);border-radius:8px;padding:10px 12px;background:var(--surface-2);display:flex;flex-direction:column;gap:8px;max-height:46vh;overflow:auto}
+.import-card h4{margin:0;font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.import-card table{border-collapse:collapse;font-size:12px;background:var(--surface);align-self:flex-start}
+.import-card th,.import-card td{border:1px solid var(--line);padding:3px 9px;text-align:right;font-variant-numeric:tabular-nums;font-weight:400}
+.import-card th{background:var(--surface-2);font-weight:600}
+.import-card th:first-child,.import-card td:first-child,.import-card td.l{text-align:left}
+.import-card ul{margin:0;padding-left:18px;font-size:12px;color:var(--ink-2)}
+.import-warn{color:var(--error);font-weight:600;font-size:12px}
+.import-modes{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px}
+.import-modes label{display:flex;gap:5px;align-items:center;cursor:pointer}
+.import-modes input{margin:0;accent-color:var(--flow-3)}
+.btn{background:var(--surface);border:1px solid var(--line-strong);border-radius:6px;padding:3px 10px}
+.btn:hover{background:var(--surface-2)}
+.empty{padding:28px;color:var(--ink-2);text-align:center}
+.lvl{display:inline-flex;gap:4px;align-items:center;font-weight:600;white-space:nowrap}
+.lvl.エラー{color:var(--error)}.lvl.警告{color:var(--warn)}.lvl.情報{color:var(--info)}
+.quality-summary{display:flex;flex-wrap:wrap;gap:18px;margin-bottom:10px}
+#tip{position:fixed;z-index:9999;pointer-events:none;background:#1c1c1a;color:#fff;border-radius:5px;padding:5px 8px;font-size:12px;line-height:1.45;max-width:320px;display:none;font-variant-numeric:tabular-nums}
+@media(max-width:680px){
+  body{min-height:0;height:auto}
+  .layout{grid-template-columns:minmax(0,1fr)}
+  aside{max-height:320px}
+  main{min-height:640px}
+  #map{min-height:480px}
+  .chart-grid{grid-template-columns:minmax(0,1fr)}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1 id="title"></h1>
+  <span class="meta" id="meta"></span>
+</header>
+<section id="kpis" aria-label="主要指標"></section>
+<div class="layout">
+  <aside aria-label="絞込条件">
+    <div class="head"><h2>絞込条件</h2><button class="link-btn" id="reset">リセット</button></div>
+    <div id="status"></div>
+    <div id="checks" style="display:contents"></div>
+    <div>
+      <div class="field-title">経路の荷量（<span id="unit-label"></span>）</div>
+      <div class="range">
+        <input id="vol-min" type="number" min="0" step="any" aria-label="荷量の下限" placeholder="下限">
+        <span>〜</span>
+        <input id="vol-max" type="number" min="0" step="any" aria-label="荷量の上限" placeholder="上限">
+      </div>
+    </div>
+    <label class="toggle"><input id="via-only" type="checkbox">中継のある経路のみ</label>
+    <label class="toggle"><input id="include-zero" type="checkbox">荷量0の経路を含む</label>
+  </aside>
+  <main>
+    <nav class="tabs" role="tablist" id="tabs"></nav>
+    <section class="panel" id="panel-map" role="tabpanel">
+      <div class="toolbar">
+        <span class="seg" id="presets" role="group" aria-label="表示範囲"></span>
+        <span class="seg" id="mode" role="group" aria-label="線の表示">
+          <button data-mode="edge" aria-pressed="true">区間集約</button>
+          <button data-mode="leg" aria-pressed="false">個別経路</button>
+        </span>
+        <label class="toggle"><input id="labels" type="checkbox" checked>拠点名</label>
+        <span id="highlight-chip"><span id="highlight-text"></span><button class="link-btn" id="highlight-clear">解除</button></span>
+        <span id="pick-chip"><span id="pick-text"></span><button class="link-btn" id="pick-cancel">キャンセル</button></span>
+      </div>
+      <div id="map"></div>
+    </section>
+    <section class="panel" id="panel-analysis" role="tabpanel"></section>
+    <section class="panel" id="panel-trips" role="tabpanel"></section>
+    <section class="panel" id="panel-detail" role="tabpanel"></section>
+    <section class="panel" id="panel-quality" role="tabpanel"></section>
+    <section class="panel" id="panel-edit" role="tabpanel"></section>
+  </main>
+</div>
+<div id="tip" role="status"></div>
+<script id="payload" type="application/json">{"title": "工場間物流フローマップ", "unit": "m³/日", "generated": "公開版", "sources": ["輸送ルート.xlsx", "便情報.xlsx"], "meta": {"site_sheet": "拠点", "site_file": "拠点.xlsx", "trip_sheet": "便情報", "transport_sheet": "輸送ルート", "route_slots": 4, "near_meters": 500}, "tripOrder": [], "presets": [], "sites": [], "shipments": [], "legs": [], "trips": {}, "report": []}</script>
+<script>
+"use strict";
+// 初期化前のページ全体を控える（編集済みHTMLの保存に使う）。
+const RAW_HTML = "<!doctype html>\n" + document.documentElement.outerHTML;
+const D = JSON.parse(document.getElementById("payload").textContent);
+const UNIT = D.unit;
+const $ = id => document.getElementById(id);
+const SEP = "\u0000";
+const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const num = (v, d = 2) => v == null || Number.isNaN(v) ? "—" : Number(v).toLocaleString("ja-JP", {minimumFractionDigits: d, maximumFractionDigits: d});
+const val = (v, suffix = "", d = 0) => v == null ? "未入力" : num(v, d) + suffix;
+const shortName = s => s;
+const siteByName = new Map(D.sites.map(s => [s.site, s]));
+const shipmentById = new Map(D.shipments.map(s => [s.id, s]));
+const hasKey = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
+const trip = code => (hasKey(D.trips, code) ? D.trips[code] : null);
+/* 経路の文字列。出荷場・受入場まで示すので、受入場だけ違う行も区別できる。 */
+const pathText = id => {
+  const s = shipmentById.get(id), last = s.nodes.length - 1;
+  return s.nodes.map((n, i) => (i === 0 ? `${n}（${s.fp || "—"}）` : i === last ? `${n}（${s.tp || "—"}）` : n)).join(" → ");
+};
+const routeLabel = s => `M-NO ${s.mNo} / 分割NO ${s.split}`;
+
+const COLORS = {out: "#2a78d6", in: "#eb6834", relay: "#1baf7a", both: "#52514e"};
+const state = {
+  f: {origin: new Set(), destination: new Set(), through: new Set(), code: new Set(), cls: new Set()},
+  volMin: null, volMax: null, viaOnly: false, includeZero: false,
+  mode: "edge", tab: "map", highlight: null, detail: "routes", topN: 15, preset: D.presets.length ? D.presets[0].name : "全体", level: "すべて",
+  ships: [], legs: [],
+};
+
+/* ---------- 絞込 ---------- */
+function applyFilters() {
+  const f = state.f;
+  state.ships = D.shipments.filter(s => {
+    if (f.origin.size && !f.origin.has(s.origin)) return false;
+    if (f.destination.size && !f.destination.has(s.destination)) return false;
+    if (f.through.size && !s.nodes.some(n => f.through.has(n))) return false;
+    if (f.code.size && !s.codes.some(c => f.code.has(c))) return false;
+    if (f.cls.size && !s.codes.some(c => trip(c) && f.cls.has(trip(c).cls))) return false;
+    if (state.viaOnly && s.legCount <= 1) return false;
+    if (!state.includeZero && !(s.volume > 0)) return false;
+    if (state.volMin != null && s.volume < state.volMin) return false;
+    if (state.volMax != null && s.volume > state.volMax) return false;
+    return true;
+  });
+  const ids = new Set(state.ships.map(s => s.id));
+  state.legs = D.legs.filter(l => ids.has(l.sid));
+  if (state.highlight && !ids.has(state.highlight)) state.highlight = null;
+}
+
+function edgeGroups(legs) {
+  const map = new Map();
+  for (const l of legs) {
+    const k = l.from + SEP + l.to;
+    if (!map.has(k)) map.set(k, {key: k, from: l.from, to: l.to, volume: 0, legs: []});
+    const e = map.get(k);
+    e.volume += l.volume;
+    e.legs.push(l);
+  }
+  return [...map.values()];
+}
+
+function siteMetrics(ships, legs) {
+  const m = new Map(D.sites.map(s => [s.site, {site: s.site, region: s.region, outbound: 0, inbound: 0, transit: 0, routes: new Set()}]));
+  for (const s of ships) {
+    m.get(s.origin).outbound += s.volume;
+    m.get(s.destination).inbound += s.volume;
+    s.nodes.slice(1, -1).forEach(n => { m.get(n).transit += s.volume; });
+    s.nodes.forEach(n => m.get(n).routes.add(s.id));
+  }
+  return [...m.values()].map(r => ({...r, activity: r.outbound + r.inbound + r.transit, routeCount: r.routes.size}));
+}
+
+function tripMetrics(legs) {
+  const used = new Map();
+  for (const l of legs) {
+    if (!used.has(l.code)) used.set(l.code, {code: l.code, volume: 0, sids: new Set(), sections: new Set()});
+    const u = used.get(l.code);
+    u.volume += l.volume; u.sids.add(l.sid); u.sections.add(l.from + SEP + l.to);
+  }
+  return [...used.values()].map(u => {
+    const t = trip(u.code) || {};
+    const dayCost = t.count != null && t.day != null ? t.count * t.day : null;
+    const nightCost = t.count != null && t.night != null ? t.count * t.night : null;
+    return {
+      code: u.code, registered: !!trip(u.code), name: t.name || "", cls: t.cls || "", count: t.count ?? null,
+      vehicles: t.vehicles ?? null, drivers: t.drivers ?? null, planned: t.planned ?? null, actual: t.actual ?? null,
+      gap: t.planned != null && t.actual != null ? t.actual - t.planned : null,
+      sections: u.sections.size, routes: u.sids.size, volume: u.volume,
+      dayCost, nightCost, perM3: dayCost != null && u.volume > 0 ? dayCost / u.volume : null,
+    };
+  });
+}
+
+/* ---------- KPI ---------- */
+function renderKpis() {
+  const {ships, legs} = state;
+  const total = ships.reduce((a, s) => a + s.volume, 0);
+  const edges = edgeGroups(legs).sort((a, b) => b.volume - a.volume);
+  const relay = ships.filter(s => s.legCount > 1).length;
+  const trips = tripMetrics(legs);
+  const reg = trips.filter(t => t.registered).length;
+  const day = trips.reduce((a, t) => a + (t.dayCost || 0), 0);
+  const night = trips.reduce((a, t) => a + (t.nightCost || 0), 0);
+  const top = edges[0];
+  const cards = [
+    ["平均日総荷量", num(total), UNIT, "経路ごとに一度だけ合計"],
+    ["輸送経路", num(ships.length, 0), "件", `M-NO ${new Set(ships.map(s => s.mNo)).size}件 / 全${D.shipments.length}経路中`],
+    ["有向輸送区間", num(edges.length, 0), "区間", "同じ向きの区間を集約"],
+    ["中継経路比率", ships.length ? (relay / ships.length * 100).toFixed(1) : "—", "%", `${relay}件が中継あり`],
+    ["使用便", num(trips.length, 0), "便", `便情報登録 ${reg}/${trips.length}`],
+    ["使用便の日次費用", day ? (day / 10000).toLocaleString("ja-JP", {maximumFractionDigits: 0}) : "—", "万円〜", night ? `全便夜料金なら${(night / 10000).toLocaleString("ja-JP", {maximumFractionDigits: 0})}万円` : ""],
+    ["最大輸送区間", top ? num(top.volume) : "—", top ? UNIT : "", top ? `${shortName(top.from)} → ${shortName(top.to)}` : ""],
+  ];
+  $("kpis").innerHTML = cards.map(([l, v, u, n]) =>
+    `<div class="kpi"><div class="label">${esc(l)}</div><div class="value">${esc(v)}<small>${esc(u)}</small></div><div class="note" title="${esc(n)}">${esc(n)}</div></div>`).join("");
+  $("status").textContent = `表示中: 経路 ${ships.length} / ${D.shipments.length} 件`;
+}
+
+/* ---------- 地図 ---------- */
+let map = null, flowLayer = null, nodeLayer = null, labelLayer = null, legendEl = null, legendOpen = null;
+const hasLeaflet = typeof L !== "undefined";
+
+function initMap() {
+  if (!hasLeaflet) {
+    $("map").innerHTML = `<div id="map-fallback">地図ライブラリを読み込めませんでした。インターネット接続を確認してください。分析・便・明細・検証のタブは利用できます。</div>`;
+    return;
+  }
+  map = L.map("map", {zoomSnap: 0.5, zoomDelta: 0.5, minZoom: 5, maxZoom: 17, preferCanvas: false});
+  const gsi = '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>';
+  const osm = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxNativeZoom: 19,
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors',
+  });
+  const pale = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png", {maxNativeZoom: 18, attribution: gsi, className: "tile-muted"});
+  const std = L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/std/{z}/{x}/{y}.png", {maxNativeZoom: 18, attribution: gsi});
+  // OpenStreetMapはRefererのない要求を拒否し、「Access blocked」と書かれた画像を正常応答として返す。
+  // ファイルを直接開くとRefererが送られないため、この場合は最初から国土地理院の地図を使う。
+  (location.protocol === "file:" ? pale : osm).addTo(map);
+  // 通信エラーで読込に続けて失敗した場合も、国土地理院の地図へ切り替える。
+  let osmFailures = 0;
+  osm.on("tileload", () => { osmFailures = 0; });
+  osm.on("tileerror", () => {
+    osmFailures += 1;
+    if (osmFailures >= 4 && map.hasLayer(osm)) { map.removeLayer(osm); pale.addTo(map); }
+  });
+  L.control.layers({"OpenStreetMap": osm, "淡色地図（国土地理院）": pale, "標準地図（国土地理院）": std}, null, {position: "topright"}).addTo(map);
+  L.control.scale({imperial: false}).addTo(map);
+  flowLayer = L.layerGroup().addTo(map);
+  nodeLayer = L.layerGroup().addTo(map);
+  labelLayer = L.layerGroup().addTo(map);
+  const legend = L.control({position: "bottomleft"});
+  legend.onAdd = () => { legendEl = L.DomUtil.create("div", "flow-legend"); L.DomEvent.disableClickPropagation(legendEl); return legendEl; };
+  legend.addTo(map);
+  map.on("click", e => { pickAt(e.latlng); });
+  map.on("zoomend", drawMap);
+  map.on("resize", drawMap);
+  map.setView([36.5, 137.5], 5);
+}
+
+function presetButtons() {
+  const names = ["全体", ...D.presets.map(p => p.name)];
+  $("presets").innerHTML = names.map(n => `<button data-preset="${esc(n)}" aria-pressed="${n === state.preset}">${esc(n)}</button>`).join("");
+}
+
+function goPreset(name) {
+  state.preset = name;
+  presetButtons();
+  if (!map) return;
+  const p = D.presets.find(x => x.name === name);
+  if (p) map.fitBounds([[p.south, p.west], [p.north, p.east]], {animate: false});
+  else fitActive();
+}
+
+function fitActive() {
+  const names = new Set(state.legs.flatMap(l => [l.from, l.to]));
+  const pts = [...names].map(n => siteByName.get(n)).map(s => [s.lat, s.lon]);
+  if (pts.length) map.fitBounds(pts, {padding: [50, 50], maxZoom: 12, animate: false});
+}
+
+/* 平方根スケールの線幅。0を基準にするため、絞込後も荷量の比率を誇張しない。 */
+function widthScale(v, max) {
+  if (!(v > 0) || !(max > 0)) return 1.5;
+  return 2 + 11 * Math.sqrt(Math.min(1, v / max));
+}
+function colorScale(v, max) {
+  if (!(v > 0) || !(max > 0)) return "#9a9992";
+  const r = Math.sqrt(v / max);
+  return r >= .66 ? "#3f2fa8" : r >= .4 ? "#6250d6" : r >= .2 ? "#7e70e3" : "#a79ff0";
+}
+
+function siteRole(r) {
+  if (r.transit > 0) return ["中継拠点", COLORS.relay];
+  if (r.outbound > 0 && r.inbound > 0) return ["入出荷拠点", COLORS.both];
+  if (r.outbound > 0) return ["出荷拠点", COLORS.out];
+  return ["入荷拠点", COLORS.in];
+}
+
+/* 近接する拠点が重ならないよう、画面座標上で少しだけ押し離す。 */
+function layoutNodes(rows, zoom) {
+  const maxShift = 18;
+  const pts = rows.map(r => {
+    const s = siteByName.get(r.site);
+    const p = map.project([s.lat, s.lon], zoom);
+    return {r, x: p.x, y: p.y, ox: p.x, oy: p.y, radius: r.radius};
+  });
+  for (let it = 0; it < 14; it++) {
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      const a = pts[i], b = pts[j];
+      let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+      const need = a.radius + b.radius + 2;
+      if (d >= need) continue;
+      if (d < 1e-3) { const ang = (i * 2.399) % (2 * Math.PI); dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
+      const push = (need - d) / 2;
+      a.x -= dx / d * push; a.y -= dy / d * push;
+      b.x += dx / d * push; b.y += dy / d * push;
+    }
+    for (const p of pts) {
+      const dx = p.x - p.ox, dy = p.y - p.oy, d = Math.hypot(dx, dy);
+      if (d > maxShift) { p.x = p.ox + dx / d * maxShift; p.y = p.oy + dy / d * maxShift; }
+    }
+  }
+  return new Map(pts.map(p => [p.r.site, p]));
+}
+
+function curvePoints(a, b, offset, zoom) {
+  const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+  const cx = (a.x + b.x) / 2 + (-dy / len) * offset * 2;
+  const cy = (a.y + b.y) / 2 + (dx / len) * offset * 2;
+  const at = t => {
+    const u = 1 - t;
+    return {
+      x: u * u * a.x + 2 * u * t * cx + t * t * b.x,
+      y: u * u * a.y + 2 * u * t * cy + t * t * b.y,
+      tx: 2 * u * (cx - a.x) + 2 * t * (b.x - cx),
+      ty: 2 * u * (cy - a.y) + 2 * t * (b.y - cy),
+    };
+  };
+  const line = [];
+  for (let i = 0; i <= 28; i++) { const p = at(i / 28); line.push(map.unproject([p.x, p.y], zoom)); }
+  return {line, at, len};
+}
+
+function isFocused(group) {
+  if (state.highlight) return group.legs.some(l => l.sid === state.highlight);
+  if (state.f.code.size) return group.legs.some(l => state.f.code.has(l.code));
+  return true;
+}
+
+function drawMap() {
+  if (!map || state.tab !== "map") return;
+  flowLayer.clearLayers(); nodeLayer.clearLayers(); labelLayer.clearLayers();
+  const zoom = map.getZoom();
+  const {ships, legs} = state;
+  renderHighlightChip();
+
+  let groups;
+  if (state.mode === "edge") {
+    groups = edgeGroups(legs).map(e => ({...e, index: 0}));
+  } else {
+    const seen = new Map();
+    groups = legs.map(l => {
+      const k = l.from + SEP + l.to, index = seen.get(k) || 0;
+      seen.set(k, index + 1);
+      return {key: k + SEP + l.sid + SEP + l.seq, from: l.from, to: l.to, volume: l.volume, legs: [l], index};
+    });
+  }
+  groups = groups.filter(g => g.from !== g.to);
+  const positive = groups.map(g => g.volume).filter(v => v > 0).sort((a, b) => a - b);
+  const min = positive[0] || 0, max = positive[positive.length - 1] || 1;
+
+  const metrics = siteMetrics(ships, legs).filter(r => r.routeCount > 0);
+  const maxActivity = Math.max(1, ...metrics.map(r => r.activity));
+  metrics.forEach(r => { r.radius = 4.5 + 9 * Math.sqrt(r.activity / maxActivity); });
+  const pos = layoutNodes(metrics, zoom);
+
+  // 太い線を先に描き、細い線を上に重ねてクリックできるようにする。
+  groups.sort((a, b) => b.volume - a.volume);
+  for (const g of groups) {
+    const a = pos.get(g.from), b = pos.get(g.to);
+    if (!a || !b) continue;
+    const focused = isFocused(g);
+    const w = widthScale(g.volume, max);
+    const color = colorScale(g.volume, max);
+    const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    const base = dist < 8 ? 0 : Math.min(dist * .15, 44) + 2;
+    const offset = state.mode === "edge" ? base : base * (1 + g.index * .45) + g.index * 7;
+    const {line, at, len} = curvePoints(a, b, offset, zoom);
+    const op = focused ? .9 : .13;
+    const tip = `<b>${esc(g.from)} → ${esc(g.to)}</b><br>${state.mode === "edge" ? "区間総荷量" : "経路荷量"}: <b>${num(g.volume)} ${esc(UNIT)}</b><br>便数: ${new Set(g.legs.map(l => l.code)).size}便 / クリックで詳細`;
+    const dash = g.volume > 0 ? null : "4 5";
+    if (focused) L.polyline(line, {color: "#fff", weight: w + 2.5, opacity: .85, interactive: false}).addTo(flowLayer);
+    L.polyline(line, {color, weight: w, opacity: op, dashArray: dash, interactive: false, lineCap: "butt"}).addTo(flowLayer);
+    if (len >= 24) {
+      const c = at(.56), tl = Math.hypot(c.tx, c.ty) || 1, ux = c.tx / tl, uy = c.ty / tl;
+      const s = 5 + w * .62;
+      const poly = [[c.x + ux * s, c.y + uy * s], [c.x - ux * s * .7 - uy * s * .8, c.y - uy * s * .7 + ux * s * .8], [c.x - ux * s * .7 + uy * s * .8, c.y - uy * s * .7 - ux * s * .8]]
+        .map(p => map.unproject(p, zoom));
+      L.polygon(poly, {stroke: focused, color: "#fff", weight: 1, fillColor: color, fillOpacity: focused ? 1 : .15, interactive: false}).addTo(flowLayer);
+    }
+    const hit = L.polyline(line, {color: "#000", weight: Math.max(w + 5, 14), opacity: 0, lineCap: "round"}).addTo(flowLayer);
+    hit.bindTooltip(tip, {sticky: true});
+    hit.on("click", e => { L.DomEvent.stopPropagation(e); openEdgePopup(g, e.latlng); });
+  }
+
+  const onPath = state.highlight ? new Set(shipmentById.get(state.highlight).nodes) : null;
+  for (const r of metrics) {
+    const p = pos.get(r.site), ll = map.unproject([p.x, p.y], zoom);
+    const [role, color] = siteRole(r);
+    const dim = onPath && !onPath.has(r.site);
+    const m = L.circleMarker(ll, {radius: r.radius, color: "#fff", weight: 1.5, fillColor: color, fillOpacity: dim ? .2 : 1, opacity: dim ? .3 : 1}).addTo(nodeLayer);
+    m.bindTooltip(`<b>${esc(r.site)}</b><br>${role} / 活動量 ${num(r.activity)} ${esc(UNIT)}`);
+    m.on("click", e => { L.DomEvent.stopPropagation(e); openSitePopup(r, role, ll); });
+  }
+  if ($("labels").checked) drawLabels(metrics, pos, zoom, onPath);
+  renderLegend(min, max, positive);
+}
+
+/* 活動量の大きい拠点から順に、他の名前と重ならない場所へ配置する。 */
+function drawLabels(metrics, pos, zoom, onPath) {
+  const placed = [];
+  const hits = (x0, y0, x1, y1) => placed.some(b => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
+  const rows = [...metrics].sort((a, b) => b.activity - a.activity);
+  const size = map.getSize();
+  const origin = map.getPixelOrigin();
+  rows.forEach(r => { const p = pos.get(r.site); placed.push([p.x - r.radius, p.y - r.radius, p.x + r.radius, p.y + r.radius]); });
+  for (const r of rows) {
+    if (onPath && !onPath.has(r.site)) continue;
+    const p = pos.get(r.site);
+    const text = shortName(r.site);
+    const w = [...text].reduce((a, ch) => a + (ch.charCodeAt(0) < 128 ? 7 : 11.8), 2), h = 16;
+    const options = [[p.x + r.radius + 3, p.y - h / 2], [p.x - r.radius - 3 - w, p.y - h / 2], [p.x - w / 2, p.y - r.radius - h - 1], [p.x - w / 2, p.y + r.radius + 1]];
+    const spot = options.find(([x, y]) => !hits(x, y, x + w, y + h));
+    if (!spot) continue;
+    placed.push([spot[0], spot[1], spot[0] + w, spot[1] + h]);
+    const ll = map.unproject([spot[0], spot[1]], zoom);
+    L.marker(ll, {interactive: false, keyboard: false, icon: L.divIcon({className: "site-label", html: esc(text), iconSize: [w, h], iconAnchor: [0, 0]})}).addTo(labelLayer);
+  }
+}
+
+function renderLegend(min, max, positive) {
+  if (!legendEl) return;
+  const median = positive.length ? positive[Math.floor(positive.length / 2)] : 0;
+  const samples = positive.length > 2 ? [min, median, max] : positive.slice(0, 2);
+  const lines = samples.map(v => `<div class="row"><span class="line" style="height:${widthScale(v, max).toFixed(1)}px;background:${colorScale(v, max)}"></span>${num(v)}</div>`).join("");
+  const roles = [["出荷", COLORS.out], ["入荷", COLORS.in], ["入出荷", COLORS.both], ["中継", COLORS.relay]]
+    .map(([n, c]) => `<div class="row"><span class="dot" style="background:${c}"></span>${n}</div>`).join("");
+  if (legendOpen == null) legendOpen = map.getSize().x >= 620;
+  legendEl.innerHTML = `<details id="legend-box"${legendOpen ? " open" : ""}><summary>凡例</summary><b>${state.mode === "edge" ? "区間荷量" : "経路荷量"}（${esc(UNIT)}）</b>${lines}<div style="margin-top:6px"><b>拠点（大きさ=活動量）</b></div><div class="roles">${roles}</div></details>`;
+  $("legend-box").addEventListener("toggle", e => { legendOpen = e.target.open; });
+}
+
+function renderHighlightChip() {
+  const on = !!state.highlight;
+  $("highlight-chip").classList.toggle("on", on);
+  $("highlight-text").textContent = on ? `${routeLabel(shipmentById.get(state.highlight))}: ${pathText(state.highlight)}（${num(shipmentById.get(state.highlight).volume)} ${UNIT}）` : "";
+}
+
+/* 吹き出し（吹き出しversion2の項目構成） */
+function edgePopupHtml(from, to, legs) {
+  const byCode = new Map();
+  for (const l of legs) { if (!byCode.has(l.code)) byCode.set(l.code, []); byCode.get(l.code).push(l); }
+  const total = legs.reduce((a, l) => a + l.volume, 0);
+  const perDay = [...byCode.keys()].reduce((a, c) => a + ((trip(c) || {}).count || 0), 0);
+  const summary = `<table>
+    <tr><th style="width:20%"></th><th class="c">From</th><th class="c">To</th></tr>
+    <tr><th>選択区間</th><td>${esc(from)}</td><td>${esc(to)}</td></tr>
+    <tr><th>便数</th><td colspan="2">${byCode.size}便（計 ${num(perDay, 0)} 便/日）</td></tr>
+    <tr><th>区間総荷量</th><td colspan="2">${num(total)} ${esc(UNIT)}</td></tr>
+  </table>`;
+  let i = 0;
+  const sections = [...byCode.entries()].map(([code, list]) => {
+    i += 1;
+    const t = trip(code) || {};
+    const volume = list.reduce((a, l) => a + l.volume, 0);
+    const routes = [...new Set(list.map(l => l.sid))].map((sid, k) => `
+      <tr><th>ルート${k + 1}路線</th><td colspan="7"><button class="route-link" data-route="${esc(sid)}" title="地図でこの経路をハイライト">${esc(routeLabel(shipmentById.get(sid)))}<br>${esc(pathText(sid))}</button></td></tr>
+      <tr><th>ルート${k + 1}荷量</th><td colspan="7">${num(shipmentById.get(sid).volume)} ${esc(UNIT)}</td></tr>`).join("");
+    return `<h3>便${i}</h3><table>
+      <colgroup><col style="width:20%"><col style="width:8%"><col style="width:8%"><col style="width:17%"><col style="width:16%"><col style="width:7%"><col style="width:8%"><col style="width:16%"></colgroup>
+      <tr><th>便コード</th><td colspan="3">${esc(code)}</td><th colspan="2">便総荷量</th><td colspan="2">${num(volume)} ${esc(UNIT)}</td></tr>
+      <tr><th>便名称</th><td colspan="7">${esc(t.name || "未入力")}</td></tr>
+      <tr><th>便数(便/日)</th><td colspan="3">${val(t.count, " 便/日")}</td><th colspan="2">車格</th><td colspan="2">${esc(t.cls || "未入力")}</td></tr>
+      <tr><th>車数</th><td colspan="3">${val(t.vehicles, " 台")}</td><th colspan="2">人数</th><td colspan="2">${val(t.drivers, " 人")}</td></tr>
+      <tr><th rowspan="2">積載率(%)</th><th class="c">計画</th><td colspan="2">${val(t.planned, "%", 1)}</td><th rowspan="2">料金(円/便)</th><th class="c">昼</th><td colspan="2">${val(t.day, " 円")}</td></tr>
+      <tr><th class="c">実績</th><td colspan="2">${val(t.actual, "%", 1)}</td><th class="c">夜</th><td colspan="2">${val(t.night, " 円")}</td></tr>
+      ${routes}</table>`;
+  }).join("");
+  return `<div class="popup">${summary}${sections}</div>`;
+}
+
+function popupOptions() {
+  const size = map.getSize();
+  const width = Math.min(600, size.x - 70);
+  return {maxWidth: width, minWidth: width, maxHeight: Math.min(500, size.y - 90), autoPanPadding: [14, 14]};
+}
+function openEdgePopup(g, latlng) {
+  L.popup(popupOptions()).setLatLng(latlng).setContent(edgePopupHtml(g.from, g.to, g.legs)).openOn(map);
+}
+function openSitePopup(r, role, latlng) {
+  const applied = state.f.through.has(r.site);
+  const html = `<div class="popup" style="min-width:230px"><b>${esc(r.site)}</b><br>${esc(r.region)} / ${role}
+    <table style="margin-top:7px">
+      <tr><th>出荷量</th><td>${num(r.outbound)} ${esc(UNIT)}</td></tr>
+      <tr><th>最終入荷量</th><td>${num(r.inbound)} ${esc(UNIT)}</td></tr>
+      <tr><th>中継量</th><td>${num(r.transit)} ${esc(UNIT)}</td></tr>
+      <tr><th>関連経路数</th><td>${r.routeCount} 件</td></tr>
+    </table>
+    <div class="site-action"><button class="btn" data-through="${esc(r.site)}">${applied ? "この拠点の絞込を解除" : "この拠点を通る経路に絞り込む"}</button></div></div>`;
+  L.popup({maxWidth: 320, autoPanPadding: [14, 14]}).setLatLng(latlng).setContent(html).openOn(map);
+}
+
+function showEdgeOnMap(from, to) {
+  switchTab("map");
+  if (!map) return;
+  const g = edgeGroups(state.legs).find(e => e.from === from && e.to === to);
+  if (!g) return;
+  const a = siteByName.get(from), b = siteByName.get(to);
+  state.preset = "";
+  presetButtons();
+  map.fitBounds([[a.lat, a.lon], [b.lat, b.lon]], {padding: [120, 120], maxZoom: 12, animate: false});
+  drawMap();
+  openEdgePopup(g, L.latLng((a.lat + b.lat) / 2, (a.lon + b.lon) / 2));
+}
+
+/* ---------- 分析タブ ---------- */
+function barRows(rows, max, opt) {
+  return rows.map(r => {
+    const segs = opt.segments(r).filter(s => s.v > 0);
+    const track = segs.map(s => `<span class="bar-seg" style="width:${(s.v / max * 100).toFixed(2)}%;background:${s.c}"></span>`).join("");
+    return `<div class="bar-row${opt.click ? " click" : ""}" ${opt.attrs ? opt.attrs(r) : ""} data-tip="${esc(opt.tip(r))}">
+      <div class="bar-label">${esc(opt.label(r))}</div><div class="bar-track">${track}</div><div class="bar-value">${num(opt.value(r), opt.digits ?? 1)}</div></div>`;
+  }).join("");
+}
+
+function renderAnalysis() {
+  const {ships, legs} = state, el = $("panel-analysis");
+  if (!ships.length) { el.innerHTML = `<div class="empty">現在の条件に一致する経路はありません。</div>`; return; }
+  const n = state.topN;
+  const sites = siteMetrics(ships, legs).filter(r => r.activity > 0).sort((a, b) => b.activity - a.activity).slice(0, n);
+  const edges = edgeGroups(legs).sort((a, b) => b.volume - a.volume).slice(0, n);
+  const siteMax = Math.max(...sites.map(r => r.activity), 1e-9), edgeMax = Math.max(...edges.map(e => e.volume), 1e-9);
+  const lf = tripMetrics(legs).filter(t => t.gap != null).sort((a, b) => a.gap - b.gap).slice(0, n);
+  const lo = lf.length ? Math.floor(Math.min(...lf.map(t => Math.min(t.planned, t.actual))) / 10) * 10 : 0;
+  const hi = lf.length ? Math.ceil(Math.max(...lf.map(t => Math.max(t.planned, t.actual))) / 10) * 10 : 100;
+  const x = v => ((v - lo) / Math.max(hi - lo, 1) * 100).toFixed(2);
+  const ticks = []; for (let v = lo; v <= hi; v += 10) ticks.push(v);
+
+  el.innerHTML = `<div class="section">
+    <div class="toolbar" style="padding:0 0 10px;border:0">
+      <span>表示件数</span>
+      <span class="seg" id="topn">${[10, 15, 25].map(v => `<button data-topn="${v}" aria-pressed="${v === n}">上位${v}</button>`).join("")}</span>
+    </div>
+    <div class="chart-grid">
+      <div><h3>拠点活動量</h3><p class="sub">出荷 + 最終入荷 + 中継（${esc(UNIT)}）</p>
+        <div class="chart-legend"><span><i style="background:${COLORS.out}"></i>出荷</span><span><i style="background:${COLORS.in}"></i>最終入荷</span><span><i style="background:${COLORS.relay}"></i>中継</span></div>
+        ${barRows(sites, siteMax, {
+          label: r => shortName(r.site), value: r => r.activity,
+          segments: r => [{v: r.outbound, c: COLORS.out}, {v: r.inbound, c: COLORS.in}, {v: r.transit, c: COLORS.relay}],
+          tip: r => `${r.site}\n出荷 ${num(r.outbound)} / 最終入荷 ${num(r.inbound)} / 中継 ${num(r.transit)}`,
+        })}
+      </div>
+      <div><h3>輸送区間荷量</h3><p class="sub">同じ向きの区間を集約（${esc(UNIT)}）。行をクリックすると地図で開きます。</p>
+        <div class="chart-legend" style="visibility:hidden"><span>&nbsp;</span></div>
+        ${barRows(edges, edgeMax, {
+          click: true, label: e => `${shortName(e.from)} → ${shortName(e.to)}`, value: e => e.volume,
+          segments: e => [{v: e.volume, c: "#6250d6"}],
+          attrs: e => `data-edge-from="${esc(e.from)}" data-edge-to="${esc(e.to)}"`,
+          tip: e => `${e.from} → ${e.to}\n${num(e.volume)} ${UNIT} / 経路 ${new Set(e.legs.map(l => l.sid)).size}件`,
+        })}
+      </div>
+      <div><h3>便別の積載率（計画と実績）</h3><p class="sub">計画との差が大きい便から順に表示。右端は実績 − 計画（pt）。</p>
+        <div class="chart-legend"><span><i style="background:#c9c8c1;border-radius:50%"></i>計画</span><span><i style="background:${COLORS.out};border-radius:50%"></i>実績</span></div>
+        ${lf.map(t => `<div class="dumb-row" data-tip="${esc(`便 ${t.code} ${t.name}\n計画 ${num(t.planned, 1)}% / 実績 ${num(t.actual, 1)}%`)}">
+          <div class="bar-label">${esc(t.code)}</div>
+          <div class="dumb-track">
+            <span class="dumb-link" style="left:${x(Math.min(t.planned, t.actual))}%;width:${(x(Math.max(t.planned, t.actual)) - x(Math.min(t.planned, t.actual))).toFixed(2)}%"></span>
+            <span class="dumb-dot" style="left:${x(t.planned)}%;background:#c9c8c1"></span>
+            <span class="dumb-dot" style="left:${x(t.actual)}%;background:${COLORS.out}"></span>
+          </div>
+          <div class="bar-value">${t.gap > 0 ? "+" : ""}${num(t.gap, 1)}</div></div>`).join("")}
+        <div class="dumb-axis">${ticks.map(v => `<span style="left:${x(v)}%">${v}%</span>`).join("")}</div>
+      </div>
+      <div><h3>発着マトリクス</h3><p class="sub">出発拠点（行）から最終納入先（列）への荷量（${esc(UNIT)}）。中継は経路全体で一度だけ計上。</p>
+        ${odMatrix(ships)}
+      </div>
+    </div></div>`;
+}
+
+function odMatrix(ships) {
+  const sum = key => { const m = new Map(); ships.forEach(s => m.set(s[key], (m.get(s[key]) || 0) + s.volume)); return [...m.entries()].sort((a, b) => b[1] - a[1]).map(e => e[0]); };
+  const rows = sum("origin"), cols = sum("destination");
+  const cell = new Map(); ships.forEach(s => { const k = s.origin + SEP + s.destination; cell.set(k, (cell.get(k) || 0) + s.volume); });
+  const max = Math.max(...cell.values(), 1e-9);
+  const head = cols.map(c => `<th class="col" title="${esc(c)}">${esc(shortName(c))}</th>`).join("");
+  const body = rows.map(r => `<tr><th class="row" title="${esc(r)}">${esc(shortName(r))}</th>${cols.map(c => {
+    const v = cell.get(r + SEP + c);
+    if (v == null) return "<td></td>";
+    const a = Math.sqrt(v / max);
+    const dark = a > .55;
+    return `<td style="background:rgba(63,47,168,${(a * .92 + .04).toFixed(3)});color:${dark ? "#fff" : "#1c1c1a"}" data-tip="${esc(`${r} → ${c}\n${num(v)} ${UNIT}`)}">${v >= 10 ? num(v, 0) : v >= .1 ? num(v, 1) : num(v, 2)}</td>`;
+  }).join("")}</tr>`).join("");
+  return `<div style="overflow:auto"><table class="od"><thead><tr><th></th>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+/* ---------- 汎用テーブル ---------- */
+const sortState = {};
+function renderTable(host, id, cols, rows, opt = {}) {
+  if (!rows.length) { host.innerHTML = `<div class="empty">表示するデータはありません。</div>`; return; }
+  const s = sortState[id] || opt.sort;
+  if (s) {
+    const dir = s.dir;
+    rows = [...rows].sort((a, b) => {
+      const x = a[s.k], y = b[s.k];
+      if (x == null && y == null) return 0;
+      if (x == null) return 1;
+      if (y == null) return -1;
+      return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "ja", {numeric: true})) * dir;
+    });
+  }
+  const head = cols.map(c => `<th class="${c.num ? "num" : ""}"><button data-sort-table="${id}" data-sort-key="${c.k}">${esc(c.label)}${s && s.k === c.k ? (s.dir > 0 ? " ▲" : " ▼") : ""}</button></th>`).join("");
+  const body = rows.map(r => `<tr ${opt.rowAttrs ? `class="click" ${opt.rowAttrs(r)}` : ""}>${cols.map(c => {
+    const v = r[c.k];
+    const t = c.html ? c.html(r) : c.num ? num(v, c.d ?? 2) : esc(v == null ? "—" : v);
+    return `<td class="${c.num ? "num" : ""}">${t}</td>`;
+  }).join("")}</tr>`).join("");
+  host.innerHTML = `<div class="table-wrap"><table class="data"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`;
+  tableData[id] = {cols, rows};
+}
+const tableData = {};
+
+function downloadCsv(id, name) {
+  const t = tableData[id];
+  if (!t) return;
+  const cell = v => { const s = v == null ? "" : String(v); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const lines = [t.cols.map(c => cell(c.label)).join(","), ...t.rows.map(r => t.cols.map(c => cell(r[c.k])).join(","))];
+  const url = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], {type: "text/csv;charset=utf-8"}));
+  const a = document.createElement("a");
+  a.href = url; a.download = `${name}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+/* ---------- 便タブ ---------- */
+const TRIP_COLS = [
+  {k: "code", label: "便コード"}, {k: "name", label: "便名称"}, {k: "cls", label: "車格"},
+  {k: "count", label: "便数/日", num: true, d: 0}, {k: "vehicles", label: "車数", num: true, d: 0}, {k: "drivers", label: "人数", num: true, d: 0},
+  {k: "planned", label: "計画%", num: true, d: 1}, {k: "actual", label: "実績%", num: true, d: 1}, {k: "gap", label: "差pt", num: true, d: 1},
+  {k: "sections", label: "区間", num: true, d: 0}, {k: "routes", label: "経路", num: true, d: 0}, {k: "volume", label: "便総荷量", num: true},
+  {k: "dayCost", label: "日次費用(昼)", num: true, d: 0}, {k: "nightCost", label: "日次費用(夜)", num: true, d: 0}, {k: "perM3", label: "円/m³(昼)", num: true, d: 0},
+];
+function renderTrips() {
+  const el = $("panel-trips");
+  el.innerHTML = `<div class="section"><div class="toolbar" style="padding:0 0 8px;border:0">
+      <div><h3>便別の荷量と費用</h3><p class="sub" style="margin:0">行をクリックすると、その便に絞り込んで地図を開きます。列名クリックで並べ替え。費用は 便数 × 料金。円/m³は便の比較の目安です。</p></div>
+      <span class="spacer"></span><button class="btn" data-csv="trips" data-csv-name="便分析">CSV出力</button>
+    </div><div id="trips-table"></div></div>`;
+  renderTable($("trips-table"), "trips", TRIP_COLS, tripMetrics(state.legs), {
+    sort: {k: "volume", dir: -1},
+    rowAttrs: r => `data-trip="${esc(r.code)}"`,
+  });
+}
+
+/* ---------- 明細タブ ---------- */
+const DETAIL_VIEWS = {
+  routes: {label: "経路", file: "経路一覧", cols: () => [
+    {k: "mNo", label: "M-NO"}, {k: "split", label: "分割NO"},
+    {k: "fc", label: "From_会社名称"}, {k: "fa", label: "From_工区"}, {k: "fp", label: "From_出荷場"},
+    {k: "tc", label: "To_会社名称"}, {k: "ta", label: "To_工区"}, {k: "tp", label: "To_受入場"},
+    {k: "path", label: "全経路"}, {k: "chain", label: "便コード列"},
+    {k: "volume", label: `荷量(${UNIT})`, num: true}, {k: "legCount", label: "区間数", num: true, d: 0}, {k: "row", label: "Excel行", num: true, d: 0},
+  ], rows: () => state.ships.map(s => ({...s, path: s.nodes.join(" → "), chain: s.codes.join(" → ")})), sort: {k: "volume", dir: -1}, attrs: r => `data-route="${esc(r.id)}"`},
+  edges: {label: "区間集計", file: "区間集計", cols: () => [
+    {k: "from", label: "区間From"}, {k: "to", label: "区間To"}, {k: "volume", label: `区間荷量(${UNIT})`, num: true},
+    {k: "routes", label: "経路数", num: true, d: 0}, {k: "codes", label: "便コード"},
+  ], rows: () => edgeGroups(state.legs).map(e => ({from: e.from, to: e.to, volume: e.volume, routes: new Set(e.legs.map(l => l.sid)).size, codes: [...new Set(e.legs.map(l => l.code))].sort().join("、")})), sort: {k: "volume", dir: -1}, attrs: r => `data-edge-from="${esc(r.from)}" data-edge-to="${esc(r.to)}"`},
+  legs: {label: "輸送区間", file: "輸送区間", cols: () => [
+    {k: "mNo", label: "M-NO"}, {k: "split", label: "分割NO"}, {k: "seq", label: "区間順", num: true, d: 0}, {k: "from", label: "区間From"}, {k: "to", label: "区間To"},
+    {k: "code", label: "便コード"}, {k: "tripName", label: "便名称"}, {k: "volume", label: `荷量(${UNIT})`, num: true},
+  ], rows: () => state.legs.map(l => {
+    const s = shipmentById.get(l.sid), t = trip(l.code);
+    return {...l, mNo: s.mNo, split: s.split, tripName: t ? t.name : ""};
+  }), sort: {k: "volume", dir: -1}},
+  sites: {label: "拠点集計", file: "拠点集計", cols: () => [
+    {k: "site", label: "拠点"}, {k: "region", label: "地域"}, {k: "outbound", label: "出荷量", num: true}, {k: "inbound", label: "最終入荷量", num: true},
+    {k: "transit", label: "中継量", num: true}, {k: "activity", label: "活動量", num: true}, {k: "routeCount", label: "関連経路数", num: true, d: 0},
+  ], rows: () => siteMetrics(state.ships, state.legs).filter(r => r.routeCount > 0), sort: {k: "activity", dir: -1}},
+};
+function renderDetail() {
+  const el = $("panel-detail"), v = DETAIL_VIEWS[state.detail];
+  el.innerHTML = `<div class="section"><div class="toolbar" style="padding:0 0 8px;border:0">
+      <span class="seg" id="detail-seg">${Object.entries(DETAIL_VIEWS).map(([k, d]) => `<button data-detail="${k}" aria-pressed="${k === state.detail}">${d.label}</button>`).join("")}</span>
+      <span class="spacer"></span><button class="btn" data-csv="detail-${state.detail}" data-csv-name="${esc(v.file)}">CSV出力</button>
+    </div><div id="detail-table"></div></div>`;
+  renderTable($("detail-table"), `detail-${state.detail}`, v.cols(), v.rows(), {sort: v.sort, rowAttrs: v.attrs});
+}
+
+/* ---------- 検証タブ ---------- */
+function renderQuality() {
+  const el = $("panel-quality");
+  const levels = ["エラー", "警告", "情報"];
+  const icon = {"エラー": "✕", "警告": "▲", "情報": "●"};
+  const count = l => D.report.filter(r => r["レベル"] === l).length;
+  const rows = D.report.filter(r => state.level === "すべて" || r["レベル"] === state.level);
+  el.innerHTML = `<div class="section"><h3>データ検証結果</h3>
+    <p class="sub">入力: ${D.sources.map(esc).join(" / ")}</p>
+    <div class="quality-summary">${levels.map(l => `<span class="lvl ${l}">${icon[l]} ${l} ${count(l)}件</span>`).join("")}</div>
+    <div class="toolbar" style="padding:0 0 8px;border:0"><span class="seg">${["すべて", ...levels].map(l => `<button data-level="${l}" aria-pressed="${l === state.level}">${l}</button>`).join("")}</span>
+      <span class="spacer"></span><button class="btn" data-csv="quality" data-csv-name="データ検証">CSV出力</button></div>
+    <div id="quality-table"></div></div>`;
+  renderTable($("quality-table"), "quality", [
+    {k: "レベル", label: "レベル", html: r => `<span class="lvl ${esc(r["レベル"])}">${icon[r["レベル"]] || ""} ${esc(r["レベル"])}</span>`},
+    {k: "コード", label: "コード"}, {k: "シート", label: "シート"}, {k: "行", label: "行", num: true, d: 0},
+    {k: "値", label: "値"}, {k: "内容", label: "内容"}, {k: "対応案", label: "対応案"},
+  ], rows);
+}
+
+/* ---------- 絞込UI ---------- */
+function buildChecks() {
+  const uniq = arr => [...new Set(arr)].filter(Boolean).sort((a, b) => a.localeCompare(b, "ja"));
+  const groups = [
+    ["origin", "出発拠点", uniq(D.shipments.map(s => s.origin))],
+    ["destination", "最終納入先", uniq(D.shipments.map(s => s.destination))],
+    ["through", "通過拠点", uniq(D.shipments.flatMap(s => s.nodes))],
+    ["code", "便コード", uniq(D.legs.map(l => l.code)).map(c => [c, `${c}  ${(trip(c) || {}).name || ""}`])],
+    ["cls", "車格", uniq(Object.values(D.trips).map(t => t.cls))],
+  ];
+  $("checks").innerHTML = groups.map(([key, label, opts]) => `
+    <details class="check" data-key="${key}">
+      <summary>${label}<span class="count" id="count-${key}">すべて</span></summary>
+      <div class="check-body">
+        ${opts.length > 6 ? `<input type="search" placeholder="検索" aria-label="${label}を検索" data-search="${key}">` : ""}
+        <div class="check-list">${opts.map(o => {
+          const [v, t] = Array.isArray(o) ? o : [o, o];
+          return `<label data-text="${esc(t.toLowerCase())}"><input type="checkbox" data-check="${key}" value="${esc(v)}"><span>${esc(t)}</span></label>`;
+        }).join("")}</div>
+      </div></details>`).join("");
+}
+
+function syncChecks() {
+  for (const key of Object.keys(state.f)) {
+    const n = state.f[key].size, c = $(`count-${key}`);
+    c.textContent = n ? `${n}件選択` : "すべて";
+    c.classList.toggle("on", n > 0);
+    document.querySelectorAll(`input[data-check="${key}"]`).forEach(i => { i.checked = state.f[key].has(i.value); });
+  }
+}
+
+function refresh(fit = false) {
+  applyFilters();
+  syncChecks();
+  renderKpis();
+  if (map) map.closePopup();
+  // 拠点や便で絞り込んだときは、該当経路全体が見える範囲へ移動する。
+  if (fit && map && state.legs.length) {
+    const any = Object.values(state.f).some(s => s.size);
+    if (any) { state.preset = "全体"; presetButtons(); fitActive(); }
+  }
+  renderActive();
+}
+
+function renderActive() {
+  if (state.tab === "map") drawMap();
+  if (state.tab === "analysis") renderAnalysis();
+  if (state.tab === "trips") renderTrips();
+  if (state.tab === "detail") renderDetail();
+  if (state.tab === "quality") renderQuality();
+  if (state.tab === "edit") renderEdit();
+}
+
+const TABS = [["map", "物流地図"], ["analysis", "分析"], ["trips", "便"], ["detail", "明細"], ["quality", "データ検証"], ["edit", "データ編集"]];
+function switchTab(tab) {
+  if (tab !== "map") stopPick();
+  state.tab = tab;
+  document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === `panel-${tab}`));
+  if (tab === "map" && map) map.invalidateSize({animate: false});
+  renderActive();
+}
+
+function resetFilters() {
+  Object.values(state.f).forEach(s => s.clear());
+  Object.assign(state, {volMin: null, volMax: null, viaOnly: false, includeZero: false, highlight: null});
+  $("vol-min").value = ""; $("vol-max").value = "";
+  $("via-only").checked = false; $("include-zero").checked = false;
+  refresh();
+  goPreset(D.presets.length ? D.presets[0].name : "全体");
+  drawMap();
+}
+
+/* ---------- イベント ---------- */
+function bindEvents() {
+  document.addEventListener("change", e => {
+    const t = e.target;
+    if (t.dataset.check) {
+      const set = state.f[t.dataset.check];
+      t.checked ? set.add(t.value) : set.delete(t.value);
+      refresh(true);
+    } else if (t.dataset.ek) { commitEdit(t);
+    } else if (t.id === "import-file") { handleImportFile(t);
+    } else if (t.name === "import-mode") { importState.mode = t.value; refreshImportPreview();
+    } else if (t.id === "via-only") { state.viaOnly = t.checked; refresh(); }
+    else if (t.id === "include-zero") { state.includeZero = t.checked; refresh(); }
+    else if (t.id === "labels") drawMap();
+  });
+  document.addEventListener("input", e => {
+    const t = e.target;
+    if (t.dataset.search) {
+      const q = t.value.trim().toLowerCase();
+      t.parentElement.querySelectorAll("label").forEach(l => { l.style.display = l.dataset.text.includes(q) ? "" : "none"; });
+    } else if (t.id === "edit-search") { editSearch = t.value; applyEditSearch();
+    } else if (t.id === "vol-min" || t.id === "vol-max") {
+      const v = t.value === "" ? null : Number(t.value);
+      if (t.id === "vol-min") state.volMin = v; else state.volMax = v;
+      refresh();
+    }
+  });
+  document.addEventListener("click", e => {
+    const b = e.target.closest("button,[data-edge-from],[data-trip],[data-route]");
+    if (!b) return;
+    const d = b.dataset;
+    if (editClick(b)) return;
+    if (d.tab) switchTab(d.tab);
+    else if (d.preset) goPreset(d.preset);
+    else if (d.mode) {
+      state.mode = d.mode;
+      document.querySelectorAll("#mode button").forEach(x => x.setAttribute("aria-pressed", x === b));
+      if (map) map.closePopup();
+      drawMap();
+    }
+    else if (d.topn) { state.topN = Number(d.topn); renderAnalysis(); }
+    else if (d.detail) { state.detail = d.detail; renderDetail(); }
+    else if (d.level) { state.level = d.level; renderQuality(); }
+    else if (d.csv) downloadCsv(d.csv, d.csvName);
+    else if (d.sortTable) {
+      const id = d.sortTable, cur = sortState[id] || {};
+      sortState[id] = {k: d.sortKey, dir: cur.k === d.sortKey ? -cur.dir : 1};
+      renderActive();
+    }
+    else if (d.through) {
+      const set = state.f.through;
+      set.has(d.through) ? set.delete(d.through) : set.add(d.through);
+      refresh(true);
+    }
+    else if (d.route) { state.highlight = d.route; if (map) map.closePopup(); switchTab("map"); }
+    else if (d.trip) { state.f.code.clear(); state.f.code.add(d.trip); switchTab("map"); refresh(true); }
+    else if (d.edgeFrom) showEdgeOnMap(d.edgeFrom, d.edgeTo);
+    else if (b.id === "reset") resetFilters();
+    else if (b.id === "highlight-clear") { state.highlight = null; drawMap(); }
+  });
+  // 手動で動かしたら、移動ボタンの選択状態を外す。
+  if (map) map.on("dragstart", () => { state.preset = ""; presetButtons(); });
+
+  const tip = $("tip");
+  document.addEventListener("mousemove", e => {
+    const t = e.target.closest && e.target.closest("[data-tip]");
+    if (!t) { tip.style.display = "none"; return; }
+    tip.innerHTML = esc(t.dataset.tip).replace(/\n/g, "<br>");
+    tip.style.display = "block";
+    const w = tip.offsetWidth, h = tip.offsetHeight;
+    tip.style.left = Math.min(e.clientX + 14, innerWidth - w - 6) + "px";
+    tip.style.top = Math.min(e.clientY + 14, innerHeight - h - 6) + "px";
+  });
+}
+
+function init() {
+  $("title").textContent = D.title;
+  initEditState();
+  updateMeta();
+  $("unit-label").textContent = UNIT;
+  $("tabs").innerHTML = TABS.map(([k, l]) => `<button role="tab" data-tab="${k}" aria-selected="${k === state.tab}">${l}</button>`).join("");
+  updateQualityTab();
+  buildChecks();
+  presetButtons();
+  initMap();
+  bindEvents();
+  switchTab("map");
+  applyFilters();
+  syncChecks();
+  renderKpis();
+  if (map) { map.invalidateSize({animate: false}); goPreset(state.preset); drawMap(); }
+  if (!D.shipments.length) { editKind = "routes"; switchTab("edit"); }
+}
+/* ---------- データ編集 ---------- */
+let E = null;                 // 編集中の生データ（Excelの行に対応）
+let editKind = "sites";
+let editSearch = "";
+let editFlags = new Map();    // セルごとの検証結果
+let editUndo = [];
+let editDirty = false;
+let editNote = "";
+let draftRestored = false;
+const DRAFT_KEY = "flowmap-edit-draft";
+const blank = v => v == null || String(v).trim() === "";
+const pad = (arr, n) => Array.from({length: n}, (_, i) => (arr[i] == null ? "" : arr[i]));
+const nz = v => (v == null ? "" : v);
+
+function initEditState() {
+  const slots = D.meta.route_slots || 4;
+  if (D.editState) {
+    E = D.editState;
+  } else {
+    E = {
+      slots,
+      sites: D.sites.map(s => ({site: s.site, lat: s.lat, lon: s.lon, region: nz(s.region)})),
+      routes: D.shipments.map(s => ({
+        mno: s.mNo, split: s.split, fc: s.fc, fa: s.fa, fp: s.fp, tc: s.tc, ta: s.ta, tp: s.tp, volume: s.volume,
+        vias: pad(s.nodes.slice(1, -1), slots - 1), codes: pad(s.codes, slots),
+      })),
+      trips: D.tripOrder.map(code => {
+        const t = D.trips[code];
+        return {code, name: nz(t.name), cls: nz(t.cls), count: nz(t.count), drivers: nz(t.drivers), vehicles: nz(t.vehicles),
+          planned: nz(t.planned), actual: nz(t.actual), day: nz(t.day), night: nz(t.night)};
+      }),
+    };
+  }
+  E.original = E.original || JSON.stringify(editSnapshot());
+  const draft = readDraft();
+  if (draft) {
+    Object.assign(E, draft);
+    editDirty = true;
+    draftRestored = true;
+    normalizeData();
+    pruneFilters();
+  } else {
+    // 編集前でも入力欄へ検証結果を示せるよう、セル情報だけ作る（表示する検証結果はNotebookのものを使う）。
+    const report = D.report;
+    const model = {sites: D.sites, trips: D.trips, shipments: D.shipments, legs: D.legs};
+    normalizeData();
+    if (D.editState == null) { D.report = report; Object.assign(D, model); rebuildLookups(); }
+  }
+}
+
+const editSnapshot = () => ({slots: E.slots, sites: E.sites, routes: E.routes, trips: E.trips});
+
+function readDraft() {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const d = JSON.parse(raw);
+    if (d.gen !== D.generated) { localStorage.removeItem(DRAFT_KEY); return null; }
+    return d.data;
+  } catch (err) { return null; }
+}
+function writeDraft() {
+  try { localStorage.setItem(DRAFT_KEY, JSON.stringify({gen: D.generated, data: editSnapshot()})); return true; }
+  catch (err) { return false; }
+}
+function clearDraft() { try { localStorage.removeItem(DRAFT_KEY); } catch (err) { /* 保存できない環境 */ } }
+
+function rebuildLookups() {
+  siteByName.clear(); D.sites.forEach(s => siteByName.set(s.site, s));
+  shipmentById.clear(); D.shipments.forEach(s => shipmentById.set(s.id, s));
+}
+
+const siteKey = v => String(v == null ? "" : v).normalize("NFKC").replace(/\s+/g, "");
+/* 拠点名を会社名称と工区へ分ける（最初の空白で区切る）。 */
+const splitSite = name => { const m = cleanStr(name).match(/^(\S+)\s+(.+)$/); return m ? [m[1], m[2]] : [cleanStr(name), ""]; };
+const pointCode = v => (typeof v === "number" && Number.isInteger(v) ? String(v).padStart(3, "0") : cleanStr(v));
+const circled = i => String.fromCodePoint(0x2460 + i);
+const cleanStr = v => String(v == null ? "" : v).trim();
+const codeCol = i => `区間${circled(i)}便コード`;
+const viaCol = i => `中継${i + 1}名称`;
+
+/* Excelの行から地図・集計用のデータを作り、Notebookと同じ規則で検証する。 */
+function normalizeData() {
+  const report = [], flags = new Map();
+  const m = D.meta;
+  const add = (level, code, sheet, row, col, value, msg, action = "", cell = null) => {
+    report.push({"レベル": level, "コード": code, "シート": sheet, "行": row, "列": String(col), "値": blank(value) ? "" : String(value), "内容": msg, "対応案": action});
+    if (cell) {
+      const cur = flags.get(cell);
+      if (!cur || (cur.level !== "エラー" && level === "エラー")) flags.set(cell, {level, msg});
+    }
+  };
+
+  // 拠点
+  const sites = [], keyToSite = new Map(), seenSite = new Set();
+  E.sites.forEach((s, i) => {
+    const row = i + 2, name = cleanStr(s.site), key = siteKey(name), c = f => `sites:${i}:${f}`;
+    if (!key && blank(s.lat) && blank(s.lon)) return;
+    if (!key) { add("エラー", "拠点名空欄", m.site_sheet, row, "拠点名", "", "拠点名が空欄です。", "", c("site")); return; }
+    if (seenSite.has(key)) { add("エラー", "拠点重複", m.site_sheet, row, "拠点名", name, `拠点「${name}」が重複しています。`, "", c("site")); return; }
+    seenSite.add(key);
+    const lat = Number(s.lat), lon = Number(s.lon);
+    if (blank(s.lat) || blank(s.lon) || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+      add("エラー", "座標不正", m.site_sheet, row, "座標", name, `拠点「${name}」の緯度・経度を数値として読み取れません。`, "緯度・経度を入力してください。", c(blank(s.lat) || !Number.isFinite(lat) ? "lat" : "lon"));
+      return;
+    }
+    if (!(lat >= 20 && lat <= 46 && lon >= 122 && lon <= 154)) {
+      add("警告", "座標範囲外", m.site_sheet, row, "座標", name, `拠点「${name}」の座標が日本の範囲外です。`, "緯度と経度が逆になっていないか確認してください。", c(lat >= 20 && lat <= 46 ? "lon" : "lat"));
+    }
+    const site = {site: name, lat, lon, region: cleanStr(s.region)};
+    sites.push(site); keyToSite.set(key, name);
+  });
+
+  // 便情報
+  const trips = {}, tripOrder = [], tripRows = new Map();
+  E.trips.forEach((t, i) => {
+    const row = i + 2, code = cleanStr(t.code), c = f => `trips:${i}:${f}`;
+    if (!code) {
+      if (Object.values(t).some(v => !blank(v))) add("警告", "便コード空欄", m.trip_sheet, row, "便コード", "", "便コードが空欄のため、この行を読み飛ばしました。", "", c("code"));
+      return;
+    }
+    const n = v => (blank(v) || !Number.isFinite(Number(v)) ? null : Number(v));
+    for (const [f, label] of [["planned", "積載率計画"], ["actual", "積載率実績"]]) {
+      const v = n(t[f]);
+      if (v != null && !(v >= 0 && v <= 100)) add("警告", "積載率範囲外", m.trip_sheet, row, label, v, "積載率が0～100の範囲外です。", "入力値と単位を確認してください。", c(f));
+    }
+    if (!tripRows.has(code)) tripRows.set(code, []);
+    tripRows.get(code).push(i);
+    if (hasKey(trips, code)) return;
+    tripOrder.push(code);
+    trips[code] = {name: cleanStr(t.name), cls: cleanStr(t.cls), count: n(t.count), drivers: n(t.drivers), vehicles: n(t.vehicles), planned: n(t.planned), actual: n(t.actual), day: n(t.day), night: n(t.night)};
+  });
+  for (const [code, list] of tripRows) {
+    if (list.length > 1) {
+      add("エラー", "便コード重複", m.trip_sheet, list[0] + 2, "便コード", code, `便コード「${code}」が重複しています。`, "便コードを一意にしてください。", `trips:${list[0]}:code`);
+      list.slice(1).forEach(i => flags.set(`trips:${i}:code`, {level: "エラー", msg: `便コード「${code}」が重複しています。`}));
+    }
+  }
+
+  // 輸送ルート
+  const sheet = m.transport_sheet, shipments = [], legs = [], usedIds = new Set();
+  E.routes.forEach((r, i) => {
+    const row = i + 2, c = f => `routes:${i}:${f}`, before = report.filter(x => x["レベル"] === "エラー").length;
+    if ([r.mno, r.split, r.fc, r.fa, r.tc, r.ta, r.volume].every(blank)) return;
+    const mno = cleanStr(r.mno), split = cleanStr(r.split);
+    if (!mno) add("エラー", "M-NO空欄", sheet, row, "M-NO", "", "M-NOが空欄です。", "", c("mno"));
+    if (!split) add("エラー", "分割NO空欄", sheet, row, "分割NO", "", "分割NOが空欄です。", "", c("split"));
+    const fc = cleanStr(r.fc), fa = cleanStr(r.fa), tc = cleanStr(r.tc), ta = cleanStr(r.ta), fp = cleanStr(r.fp), tp = cleanStr(r.tp);
+    const nodes = [{key: siteKey(fc + fa), raw: `${fc} ${fa}`.trim(), col: "From_工区", cell: "fa"}];
+    let gap = false;
+    r.vias.forEach((v, k) => {
+      if (blank(v)) { gap = true; return; }
+      if (gap) add("エラー", "中継順序不正", sheet, row, viaCol(k), v, `中継${k + 1}に値がありますが、その前の中継が空欄です。`, "中継1から順に詰めて入力してください。", c(`vias.${k}`));
+      else nodes.push({key: siteKey(v), raw: v, col: viaCol(k), cell: `vias.${k}`});
+    });
+    nodes.push({key: siteKey(tc + ta), raw: `${tc} ${ta}`.trim(), col: "To_工区", cell: "ta"});
+    nodes.forEach((n, pos) => {
+      if (!n.key) {
+        const label = pos === 0 ? "From" : "To";
+        add("エラー", `${label}空欄`, sheet, row, n.col, "", `${label}が空欄です。`, "", c(n.cell));
+      } else if (!keyToSite.has(n.key)) {
+        add("エラー", "拠点未登録", sheet, row, n.col, n.raw, `拠点「${n.raw}」が拠点マスタに登録されていません。`, "拠点タブで追加するか、拠点名を修正してください。", c(n.cell));
+      }
+    });
+    if (!fp) add("警告", "出荷場空欄", sheet, row, "From_出荷場", "", "From_出荷場が空欄です。未設定の場合は000を入力してください。", "", c("fp"));
+    if (!tp) add("警告", "受入場空欄", sheet, row, "To_受入場", "", "To_受入場が空欄です。未設定の場合は000を入力してください。", "", c("tp"));
+    const keys = nodes.map(n => n.key).filter(Boolean);
+    if (keys.length !== new Set(keys).size) {
+      add("警告", "拠点再訪", sheet, row, "経路", keys.map(k => keyToSite.get(k) || k).join(" → "), "同じ経路内で同じ拠点を再度通過しています。入力順のまま保持します。", "経路の入力内容を確認してください。");
+    }
+    const legCount = nodes.length - 1;
+    const codes = r.codes.map(cleanStr);
+    codes.forEach((code, pos) => {
+      if (pos < legCount && !code) add("エラー", "便コード空欄", sheet, row, codeCol(pos), "", `第${pos + 1}区間の便コードが空欄です。`, "", c(`codes.${pos}`));
+      if (pos >= legCount && code) add("エラー", "余分な便コード", sheet, row, codeCol(pos), code, "経路終了後に余分な便コードがあります。", "", c(`codes.${pos}`));
+    });
+    const volume = blank(r.volume) ? NaN : Number(r.volume);
+    if (!Number.isFinite(volume)) add("エラー", "荷量不正", sheet, row, "荷量", r.volume, "荷量は数値で入力してください。", "", c("volume"));
+    else if (volume < 0) add("エラー", "荷量マイナス", sheet, row, "荷量", r.volume, "荷量に負の値は使用できません。", "", c("volume"));
+    else if (volume === 0) add("警告", "荷量ゼロ", sheet, row, "荷量", r.volume, "荷量が0です。データは保持し、初期状態では非表示にします。", "", c("volume"));
+    const id = `${mno}-${split}`;
+    if (mno && split) {
+      if (usedIds.has(id)) add("エラー", "M-NO・分割NO重複", sheet, row, "分割NO", id, `M-NO「${mno}」分割NO「${split}」が重複しています。`, "分割NOを変更してください。", c("split"));
+      usedIds.add(id);
+    }
+    if (report.filter(x => x["レベル"] === "エラー").length > before) return;
+    const canon = nodes.map(n => keyToSite.get(n.key));
+    shipments.push({id, mNo: mno, split, fc, fa, fp, tc, ta, tp, origin: canon[0], destination: canon[canon.length - 1], volume, legCount, row, nodes: canon, codes: codes.slice(0, legCount)});
+    for (let k = 0; k < legCount; k++) {
+      if (canon[k] === canon[k + 1]) add("警告", "同一拠点区間", sheet, row, "経路", canon[k], `第${k + 1}区間の出発と到着が同じ拠点です。地図には線を描きません。`);
+      legs.push({sid: id, seq: k + 1, from: canon[k], to: canon[k + 1], code: codes[k], volume, row});
+    }
+  });
+
+  // 同じ発着は同じM-NO、同じM-NOは同じ発着か
+  const odOfM = new Map(), mOfOd = new Map(), seenPaths = new Map();
+  shipments.forEach(s => {
+    const c = f => `routes:${s.row - 2}:${f}`;
+    const od = [siteKey(s.fc), siteKey(s.fa), s.fp, siteKey(s.tc), siteKey(s.ta), s.tp].join("\u0001");
+    if (odOfM.has(s.mNo) && odOfM.get(s.mNo) !== od) add("警告", "M-NO不整合", sheet, s.row, "M-NO", s.mNo, `M-NO「${s.mNo}」に異なるFrom・Toの組み合わせが含まれています。`, "同じM-NOは同じFrom・Toにしてください。", c("mno"));
+    if (!odOfM.has(s.mNo)) odOfM.set(s.mNo, od);
+    if (mOfOd.has(od) && mOfOd.get(od) !== s.mNo) add("警告", "M-NO分散", sheet, s.row, "M-NO", s.mNo, `同じFrom・Toの組み合わせに異なるM-NO（${mOfOd.get(od)}、${s.mNo}）が付いています。`, "同じ組み合わせは同じM-NOにし、分割NOで区別してください。", c("mno"));
+    if (!mOfOd.has(od)) mOfOd.set(od, s.mNo);
+    const path = [od, ...s.nodes, "|", ...s.codes].join("\u0001");
+    if (seenPaths.has(path)) add("警告", "同一経路の重複", sheet, s.row, "分割NO", s.id, `「${seenPaths.get(path)}」と同じFrom・To・経路です。`, "分割するときは経路を変えてください。受入場が違う場合はTo_受入場を修正してください。", c("split"));
+    if (!seenPaths.has(path)) seenPaths.set(path, s.id);
+  });
+
+  // ファイル間の整合性
+  const used = new Set(legs.map(l => l.code));
+  [...used].filter(c => !hasKey(trips, c)).sort().forEach(code => {
+    add("警告", "便情報未登録", "輸送ルート", legs.find(l => l.code === code).row, "便コード", code, `便コード「${code}」が便情報に登録されていません。`, "便情報に同じ便コードを追加してください。吹き出しの便名称は未入力になります。");
+  });
+  tripOrder.filter(c => !used.has(c)).sort().forEach(code => {
+    add("情報", "未使用便コード", "便情報", null, "便コード", code, `便コード「${code}」は輸送ルートで使用されていません。`);
+  });
+  for (let i = 0; i < sites.length; i++) for (let j = i + 1; j < sites.length; j++) {
+    const a = sites[i], b = sites[j];
+    const meters = Math.hypot((a.lat - b.lat) * 111000, (a.lon - b.lon) * 111000 * Math.cos(a.lat * Math.PI / 180));
+    if (meters < m.near_meters) add("情報", "拠点近接", "拠点マスタ", null, "座標", `${a.site} / ${b.site}`, `二つの拠点の距離が約${Math.round(meters).toLocaleString("en-US")} mです。地図では重ならないよう少し離して描きます。`);
+  }
+
+  const order = {"エラー": 0, "警告": 1, "情報": 2};
+  D.report = report.map((r, i) => [r, i]).sort((a, b) => order[a[0]["レベル"]] - order[b[0]["レベル"]] || a[1] - b[1]).map(x => x[0]);
+  D.sites = sites; D.trips = trips; D.tripOrder = tripOrder; D.shipments = shipments; D.legs = legs;
+  editFlags = flags;
+  rebuildLookups();
+}
+
+function pruneFilters() {
+  const f = state.f, names = new Set(D.sites.map(s => s.site));
+  for (const set of [f.origin, f.destination, f.through]) [...set].forEach(v => { if (!names.has(v)) set.delete(v); });
+  [...f.code].forEach(v => { if (!D.legs.some(l => l.code === v)) f.code.delete(v); });
+}
+
+function updateMeta() {
+  const flag = editDirty ? "　【編集あり・Excel未反映】" : "";
+  $("meta").textContent = `${D.sources.join(" / ")}　作成 ${D.generated}　単位 ${UNIT}${flag}`;
+}
+function updateQualityTab() {
+  const tab = document.querySelector('[data-tab="quality"]');
+  if (!tab) return;
+  const n = D.report.filter(r => r["レベル"] !== "情報").length;
+  tab.textContent = n ? `データ検証 (${n})` : "データ検証";
+}
+
+/* 列定義。xlsは出力時の見出し（元のExcelと同じ）。 */
+function editCols(kind) {
+  if (kind === "sites") return [
+    {f: "site", label: "拠点名", xls: "site", w: 210}, {f: "lat", label: "緯度", xls: "lat", num: true, w: 124},
+    {f: "lon", label: "経度", xls: "lon", num: true, w: 124}, {f: "region", label: "地域", xls: "region", w: 190},
+  ];
+  if (kind === "trips") return [
+    {f: "code", label: "便コード", xls: "便コード", w: 74}, {f: "name", label: "便名称", xls: "便名称", w: 300}, {f: "cls", label: "車格", xls: "車格", w: 56},
+    {f: "count", label: "便数", xls: "便数", num: true, w: 62}, {f: "drivers", label: "人数", xls: "人数", num: true, w: 58}, {f: "vehicles", label: "車数", xls: "車数", num: true, w: 58},
+    {f: "planned", label: "積載率計画(%)", xls: "積載率計画", num: true, scale: 100, w: 96}, {f: "actual", label: "積載率実績(%)", xls: "積載率実績", num: true, scale: 100, w: 96},
+    {f: "day", label: "料金昼(円)", xls: "料金昼", num: true, w: 84}, {f: "night", label: "料金夜(円)", xls: "料金夜", num: true, w: 84},
+  ];
+  const cols = [
+    {f: "mno", label: "M-NO", xls: "M-NO", w: 58}, {f: "split", label: "分割NO", xls: "分割NO", w: 58},
+    {f: "fc", label: "From_会社名称", xls: "From_会社名称", list: "dl-companies", w: 104}, {f: "fa", label: "From_工区", xls: "From_工区", list: "dl-areas", w: 124}, {f: "fp", label: "From_出荷場", xls: "From_出荷場", w: 74},
+  ];
+  for (let i = 0; i < E.slots; i++) {
+    cols.push({f: `codes.${i}`, label: codeCol(i), xls: codeCol(i), list: "dl-codes", w: 92});
+    if (i < E.slots - 1) cols.push({f: `vias.${i}`, label: viaCol(i), xls: viaCol(i), list: "dl-sites", w: 172});
+  }
+  cols.push(
+    {f: "tc", label: "To_会社名称", xls: "To_会社名称", list: "dl-companies", w: 104}, {f: "ta", label: "To_工区", xls: "To_工区", list: "dl-areas", w: 124}, {f: "tp", label: "To_受入場", xls: "To_受入場", w: 74},
+    {f: "volume", label: "荷量", xls: "荷量", num: true, w: 76},
+  );
+  return cols;
+}
+const getF = (row, f) => { const p = f.split("."); return p.length === 2 ? row[p[0]][Number(p[1])] : row[f]; };
+const setF = (row, f, v) => { const p = f.split("."); if (p.length === 2) row[p[0]][Number(p[1])] = v; else row[f] = v; };
+const fmtInput = v => (typeof v === "number" ? String(+v.toFixed(10)) : nz(v));
+
+function renderEdit() {
+  const el = $("panel-edit"), kind = editKind, cols = editCols(kind);
+  const rows = E[kind];
+  const labels = {sites: "拠点（地理位置）", routes: "輸送ルート", trips: "便情報"};
+  const fileName = editFileName(kind);
+  const head = cols.map(c => `<th style="min-width:${c.w}px">${esc(c.label)}</th>`).join("");
+  const body = rows.map((r, i) => `<tr data-row="${i}"><td class="rownum">${i + 2}</td>${cols.map(c => {
+    const type = c.num ? ' type="number" step="any"' : "";
+    const list = c.list ? ` list="${c.list}"` : "";
+    return `<td><input${type}${list} data-ek="${kind}" data-i="${i}" data-f="${c.f}" value="${esc(fmtInput(getF(r, c.f)))}" aria-label="${i + 2}行 ${esc(c.label)}"></td>`;
+  }).join("")}<td class="acts">${kind === "sites" ? `<button class="mini" data-pick="${i}">地図で指定</button>` : ""}${kind === "routes" ? `<button class="mini" data-dup="${i}" title="同じM-NOで分割NOを増やした行を追加します">分割追加</button>` : ""}<button class="mini del" data-del="${i}">削除</button></td></tr>`).join("");
+  el.innerHTML = `<div class="edit-head">
+      <div class="edit-row">
+        <span class="seg" role="group" aria-label="編集するデータ">${Object.entries(labels).map(([k, l]) => `<button data-edit-kind="${k}" aria-pressed="${k === kind}">${l}</button>`).join("")}</span>
+        <button class="btn" data-edit-add="1">＋ 行を追加</button>
+        <button class="btn" data-edit-undo="1" ${editUndo.length ? "" : "disabled"}>元に戻す</button>
+        <input type="search" id="edit-search" placeholder="この表を検索" aria-label="この表を検索" value="${esc(editSearch)}">
+        <span class="spacer" style="flex:1"></span>
+        <button class="btn" data-edit-xlsx="1" title="${esc(fileName)} として保存">Excel保存</button>
+        <button class="btn primary" data-edit-html="1">編集済みHTMLを保存</button>
+      </div>
+      <div class="edit-row import-bar">
+        <b>一括インポート</b>
+        <button class="btn" data-tpl="blank">空のテンプレート</button>
+        <button class="btn" data-tpl="current">現在のデータ入りテンプレート</button>
+        <label class="btn" for="import-file">Excelファイルを選択…</label>
+        <input type="file" id="import-file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+      </div>
+      <div id="import-box"></div>
+      <div class="edit-row"><span id="edit-status"></span></div>
+      <div class="edit-note">編集は地図と集計へ即時に反映され、このブラウザに自動保存されます。<b>元のExcelは変更されません。</b>他の人へ渡すときは「編集済みHTMLを保存」、元データへ反映するときは「Excel保存」で同名のファイルと置き換えてください。${editDirty ? ' <button class="mini del" data-edit-discard="1">編集をすべて破棄</button>' : ""}</div>
+    </div>
+    <datalist id="dl-sites">${E.sites.filter(s => !blank(s.site)).map(s => `<option value="${esc(s.site)}">`).join("")}</datalist>
+    <datalist id="dl-companies">${[...new Set(E.sites.map(s => splitSite(s.site)[0]).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("")}</datalist>
+    <datalist id="dl-areas">${[...new Set(E.sites.map(s => splitSite(s.site)[1]).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("")}</datalist>
+    <datalist id="dl-codes">${E.trips.filter(t => !blank(t.code)).map(t => `<option value="${esc(t.code)}">${esc(t.name)}</option>`).join("")}</datalist>
+    <div class="edit-wrap" id="edit-wrap"><table class="edit"><thead><tr><th>行</th>${head}<th></th></tr></thead><tbody>${body}</tbody></table>${rows.length ? "" : '<div class="empty">行がありません。</div>'}</div>`;
+  applyEditFlags();
+  applyEditSearch();
+  renderImportBox();
+}
+
+function applyEditFlags() {
+  const el = $("panel-edit");
+  el.querySelectorAll("input[data-ek]").forEach(inp => {
+    const flag = editFlags.get(`${inp.dataset.ek}:${inp.dataset.i}:${inp.dataset.f}`);
+    inp.classList.toggle("err", !!flag && flag.level === "エラー");
+    inp.classList.toggle("warn", !!flag && flag.level !== "エラー");
+    if (flag) inp.title = flag.msg; else inp.removeAttribute("title");
+  });
+  if (editKind === "routes") {
+    const valid = new Set(D.shipments.map(s => s.row));
+    el.querySelectorAll("tr[data-row]").forEach(tr => {
+      const r = E.routes[Number(tr.dataset.row)];
+      const isBlank = r && [r.mno, r.split, r.fc, r.fa, r.tc, r.ta, r.volume].every(blank);
+      tr.classList.toggle("excluded", !isBlank && !valid.has(Number(tr.dataset.row) + 2));
+    });
+  }
+  const st = $("edit-status");
+  if (st) {
+    const count = l => D.report.filter(r => r["レベル"] === l).length;
+    const errs = count("エラー");
+    const parts = [`<span class="lvl エラー">✕ エラー ${errs}件</span>`, `<span class="lvl 警告">▲ 警告 ${count("警告")}件</span>`];
+    if (errs) parts.push("エラーのある行は地図と集計から除外されています。セルにカーソルを合わせると内容を確認できます。");
+    if (draftRestored) parts.push("前回の編集内容を復元しました。");
+    if (editNote) parts.push(esc(editNote));
+    st.innerHTML = parts.join("　");
+  }
+}
+
+function applyEditSearch() {
+  const q = editSearch.trim().toLowerCase();
+  document.querySelectorAll("#panel-edit tr[data-row]").forEach(tr => {
+    const text = [...tr.querySelectorAll("input")].map(i => i.value).join(" ").toLowerCase();
+    tr.style.display = !q || text.includes(q) ? "" : "none";
+  });
+}
+
+function pushUndo() {
+  editUndo.push(JSON.stringify(editSnapshot()));
+  if (editUndo.length > 50) editUndo.shift();
+}
+
+/* 編集のたびに、検証・集計・絞込候補をまとめて更新する。 */
+function afterEdit(rerender) {
+  editDirty = true;
+  draftRestored = false;
+  normalizeData();
+  pruneFilters();
+  const openKeys = new Set([...document.querySelectorAll("details.check[open]")].map(x => x.dataset.key));
+  buildChecks();
+  document.querySelectorAll("details.check").forEach(x => { if (openKeys.has(x.dataset.key)) x.open = true; });
+  applyFilters();
+  syncChecks();
+  renderKpis();
+  updateMeta();
+  updateQualityTab();
+  if (map) map.closePopup();
+  if (!writeDraft()) editNote = (editNote ? editNote + "　" : "") + "このブラウザでは自動保存できません。閉じる前に保存してください。";
+  if (state.tab === "edit") { if (rerender) renderEdit(); else { applyEditFlags(); const u = document.querySelector("[data-edit-undo]"); if (u) u.disabled = !editUndo.length; } }
+  else renderActive();
+}
+
+function renameEverywhere(field, oldVal, newVal) {
+  // 拠点名・便コードを変更したら、輸送ルート側の同じ値も書き換える。
+  if (blank(oldVal) || blank(newVal) || oldVal === newVal) return 0;
+  let n = 0;
+  E.routes.forEach(r => {
+    if (field === "site") {
+      const key = siteKey(oldVal), [company, area] = splitSite(newVal);
+      if (siteKey(r.fc + r.fa) === key) { r.fc = company; r.fa = area; n++; }
+      if (siteKey(r.tc + r.ta) === key) { r.tc = company; r.ta = area; n++; }
+      r.vias = r.vias.map(v => { if (siteKey(v) === key) { n++; return newVal; } return v; });
+    } else {
+      r.codes = r.codes.map(v => { if (cleanStr(v) === cleanStr(oldVal)) { n++; return newVal; } return v; });
+    }
+  });
+  return n;
+}
+
+function commitEdit(input) {
+  const kind = input.dataset.ek, i = Number(input.dataset.i), f = input.dataset.f, row = E[kind][i];
+  if (!row) return;
+  const old = getF(row, f);
+  let value = input.value;
+  if (input.type === "number") value = value === "" ? "" : Number(value);
+  else value = value.trim();
+  if (value === old || (blank(value) && blank(old))) return;
+  pushUndo();
+  setF(row, f, value);
+  editNote = "";
+  if (kind === "sites" && f === "site") {
+    const n = renameEverywhere("site", old, value);
+    if (n) editNote = `輸送ルートの「${old}」${n}か所も「${value}」へ変更しました。`;
+  }
+  if (kind === "trips" && f === "code") {
+    const n = renameEverywhere("code", old, value);
+    if (n) editNote = `輸送ルートの便コード「${old}」${n}か所も「${value}」へ変更しました。`;
+  }
+  afterEdit(false);
+}
+
+function newRow(kind) {
+  if (kind === "sites") return {site: "", lat: "", lon: "", region: ""};
+  if (kind === "trips") return {code: "", name: "", cls: "", count: "", drivers: "", vehicles: "", planned: "", actual: "", day: "", night: ""};
+  return {mno: nextMno(), split: "1", fc: "", fa: "", fp: "000", tc: "", ta: "", tp: "000", volume: "", vias: pad([], E.slots - 1), codes: pad([], E.slots)};
+}
+function nextMno() {
+  const nums = E.routes.map(r => Number(r.mno)).filter(Number.isFinite);
+  return String(Math.max(0, ...nums) + 1);
+}
+function nextSplit(mno) {
+  const nums = E.routes.filter(r => cleanStr(r.mno) === cleanStr(mno)).map(r => Number(r.split)).filter(Number.isFinite);
+  return String(Math.max(0, ...nums) + 1);
+}
+
+/* 地図をクリックして拠点の位置を指定する。 */
+let pickIndex = null;
+function startPick(i) {
+  pickIndex = i;
+  switchTab("map");
+  const s = E.sites[i];
+  $("pick-text").textContent = `「${cleanStr(s.site) || "新しい拠点"}」の位置を地図でクリックしてください`;
+  $("pick-chip").classList.add("on");
+  if (map) {
+    map.closePopup();
+    $("map").classList.add("picking");
+    if (Number.isFinite(Number(s.lat)) && !blank(s.lat) && !blank(s.lon)) map.setView([Number(s.lat), Number(s.lon)], Math.max(map.getZoom(), 12), {animate: false});
+    drawMap();
+  }
+}
+function stopPick() {
+  pickIndex = null;
+  const chip = $("pick-chip"), m = $("map");
+  if (chip) chip.classList.remove("on");
+  if (m) m.classList.remove("picking");
+}
+function pickAt(latlng) {
+  if (pickIndex == null) return false;
+  const i = pickIndex, s = E.sites[i];
+  stopPick();
+  pushUndo();
+  s.lat = +latlng.lat.toFixed(6);
+  s.lon = +latlng.lng.toFixed(6);
+  editNote = `「${cleanStr(s.site) || `${i + 2}行`}」の位置を更新しました（緯度 ${s.lat} / 経度 ${s.lon}）。`;
+  editKind = "sites";
+  editSearch = "";
+  afterEdit(false);
+  switchTab("edit");
+  return true;
+}
+
+function editClick(b) {
+  const d = b.dataset;
+  if (d.editKind) { editKind = d.editKind; editSearch = ""; editNote = ""; renderEdit(); return true; }
+  if (d.editAdd) {
+    pushUndo();
+    E[editKind].push(newRow(editKind));
+    editSearch = "";
+    editNote = "";
+    afterEdit(true);
+    const wrap = $("edit-wrap"), rows = wrap.querySelectorAll("tr[data-row]");
+    wrap.scrollTop = wrap.scrollHeight;
+    rows[rows.length - 1].querySelector("input").focus();
+    return true;
+  }
+  if (d.editUndo) {
+    if (!editUndo.length) return true;
+    Object.assign(E, JSON.parse(editUndo.pop()));
+    editNote = "元に戻しました。";
+    afterEdit(true);
+    return true;
+  }
+  if (d.editDiscard) {
+    if (!window.confirm("編集内容をすべて破棄して、最初の状態へ戻しますか？")) return true;
+    Object.assign(E, JSON.parse(E.original));
+    editUndo = [];
+    editNote = "";
+    afterEdit(true);
+    editDirty = false;
+    clearDraft();
+    updateMeta();
+    renderEdit();
+    return true;
+  }
+  if (d.del != null) {
+    const i = Number(d.del), row = E[editKind][i];
+    if (editKind === "sites" && !blank(row.site)) {
+      const key = siteKey(row.site);
+      const n = E.routes.filter(r => [r.fc + r.fa, r.tc + r.ta, ...r.vias].some(v => siteKey(v) === key)).length;
+      if (n) { editNote = `「${row.site}」は${n}件の経路で使用中のため削除できません。先に輸送ルートを修正してください。`; applyEditFlags(); return true; }
+    }
+    pushUndo();
+    E[editKind].splice(i, 1);
+    editNote = "行を削除しました。「元に戻す」で取り消せます。";
+    afterEdit(true);
+    return true;
+  }
+  if (d.dup != null) {
+    const i = Number(d.dup), copy = JSON.parse(JSON.stringify(E.routes[i]));
+    pushUndo();
+    copy.split = nextSplit(copy.mno);
+    E.routes.splice(i + 1, 0, copy);
+    editNote = `${i + 2}行を複製し、分割NO ${copy.split} を付けました。経路を変更してください。`;
+    afterEdit(true);
+    return true;
+  }
+  if (d.pick != null) { startPick(Number(d.pick)); return true; }
+  if (d.editXlsx) { downloadBlob(editFileName(editKind), buildXlsx(editKind)); return true; }
+  if (d.editHtml) { saveEditedHtml(); return true; }
+  if (d.tpl) { downloadTemplate(d.tpl); return true; }
+  if (d.importRun) { runImport(); return true; }
+  if (d.importCancel) { importState = null; renderImportBox(); return true; }
+  if (b.id === "pick-cancel") { stopPick(); switchTab("edit"); return true; }
+  return false;
+}
+
+/* ---------- 保存 ---------- */
+function editFileName(kind) {
+  if (kind === "routes") return D.sources[0];
+  if (kind === "trips") return D.sources[1];
+  return D.meta.site_file || "Site_Location_Data.xlsx";
+}
+function downloadBlob(name, blob) {
+  const url = URL.createObjectURL(blob), a = document.createElement("a");
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+function exportRows(kind) {
+  const cols = editCols(kind);
+  // 拠点ファイルの列順は site, lon, lat, region
+  const ordered = kind === "sites" ? [cols[0], cols[2], cols[1], cols[3]] : cols;
+  const rows = E[kind].map(r => ordered.map(c => {
+    const v = getF(r, c.f);
+    if (blank(v)) return null;
+    if (c.num) { const n = Number(v); return c.scale ? +(n / c.scale).toFixed(12) : n; }
+    return String(v);
+  }));
+  return [ordered.map(c => c.xls), ...rows];
+}
+const SHEET_NAMES = {routes: "transport_sheet", trips: "trip_sheet", sites: "site_sheet"};
+function buildXlsx(kind) {
+  const name = D.meta[SHEET_NAMES[kind]] || "Sheet1";
+  return makeXlsx([{name: /^[^\\/?*[\]:]{1,31}$/.test(name) ? name : "Sheet1", rows: exportRows(kind)}]);
+}
+
+/* 外部ライブラリなしで最小構成のxlsxを作る（無圧縮ZIP）。 */
+function makeXlsx(sheets) {
+  const x = v => String(v).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "");
+  const colName = i => { let s = ""; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + (i - 1) % 26) + s; return s; };
+  const sheetXml = rows => {
+    const body = rows.map((row, r) => `<row r="${r + 1}">${row.map((v, c) => {
+      if (v == null) return "";
+      const ref = colName(c) + (r + 1);
+      return typeof v === "number" ? `<c r="${ref}"><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+    }).join("")}</row>`).join("");
+    const colCount = Math.max(1, ...rows.map(r => r.length));
+    const widths = Array.from({length: colCount}, (_, c) => {
+      const len = Math.max(...rows.map(r => (r[c] == null ? 0 : String(r[c]).length)));
+      return `<col min="${c + 1}" max="${c + 1}" width="${Math.min(60, Math.max(9, len * 1.8))}" customWidth="1"/>`;
+    }).join("");
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${widths}</cols><sheetData>${body}</sheetData></worksheet>`;
+  };
+  const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const ns = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const files = {
+    "[Content_Types].xml": `${head}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`,
+    "_rels/.rels": `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml": `${head}<workbook xmlns="${ns}" xmlns:r="${rel}"><sheets>${sheets.map((s, i) => `<sheet name="${x(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `${head}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${rel}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}</Relationships>`,
+  };
+  sheets.forEach((s, i) => { files[`xl/worksheets/sheet${i + 1}.xml`] = sheetXml(s.rows); });
+  return new Blob([makeZip(files)], {type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"});
+}
+const CRC_TABLE = (() => { const t = []; for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xFFFFFFFF; for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function makeZip(files) {
+  const enc = new TextEncoder(), parts = [], central = [];
+  let offset = 0;
+  const u16 = v => [v & 255, (v >>> 8) & 255], u32 = v => [v & 255, (v >>> 8) & 255, (v >>> 16) & 255, (v >>> 24) & 255];
+  for (const [name, text] of Object.entries(files)) {
+    const nameB = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+    const common = [...u16(20), ...u16(0x0800), ...u16(0), ...u16(0), ...u16(0x21), ...u32(crc), ...u32(data.length), ...u32(data.length), ...u16(nameB.length), ...u16(0)];
+    const local = new Uint8Array([...u32(0x04034b50), ...common]);
+    parts.push(local, nameB, data);
+    central.push({header: new Uint8Array([...u32(0x02014b50), ...u16(20), ...common, ...u16(0), ...u16(0), ...u16(0), ...u32(0), ...u32(offset)]), nameB});
+    offset += local.length + nameB.length + data.length;
+  }
+  let size = 0;
+  central.forEach(c => { parts.push(c.header, c.nameB); size += c.header.length + c.nameB.length; });
+  parts.push(new Uint8Array([...u32(0x06054b50), ...u16(0), ...u16(0), ...u16(central.length), ...u16(central.length), ...u32(size), ...u32(offset), ...u16(0)]));
+  return new Blob(parts);
+}
+
+/* 編集内容を埋め込んだ新しいHTMLを作る。Pythonなしでそのまま開ける。 */
+function editedHtml() {
+  const now = new Date(), p = v => String(v).padStart(2, "0");
+  const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
+  const payload = {...D, generated: `${stamp}（編集済み）`, editState: {slots: E.slots, sites: E.sites, routes: E.routes, trips: E.trips}};
+  const json = JSON.stringify(payload).replace(/</g, "\\u003c");
+  const open = '<script id="payload" type="application/json">';
+  const a = RAW_HTML.indexOf(open) + open.length, b = RAW_HTML.indexOf("</" + "script>", a);
+  return RAW_HTML.slice(0, a) + json + RAW_HTML.slice(b);
+}
+function saveEditedHtml() {
+  const now = new Date(), p = v => String(v).padStart(2, "0");
+  const name = `${D.title.replace(/[\\/:*?"<>|]/g, "")}_編集済み_${now.getFullYear()}${p(now.getMonth() + 1)}${p(now.getDate())}.html`;
+  downloadBlob(name, new Blob([editedHtml()], {type: "text/html;charset=utf-8"}));
+  editNote = `「${name}」を保存しました。`;
+  applyEditFlags();
+}
+
+/* ---------- 一括インポート ---------- */
+let importState = null;
+const IMPORT_LABEL = {sites: "拠点", routes: "輸送ルート", trips: "便情報"};
+const IMPORT_ORDER = ["sites", "trips", "routes"];
+const headerKey = v => String(v == null ? "" : v).normalize("NFKC").replace(/\s+/g, "").toLowerCase();
+const aliasSet = names => new Set(names.map(headerKey));
+const FIELD_ALIASES = {
+  sites: {site: ["site", "拠点", "拠点名"], lon: ["lon", "経度", "longitude"], lat: ["lat", "緯度", "latitude"], region: ["region", "地域"]},
+  trips: {
+    code: ["便コード", "ルートNo", "route_no"], name: ["便名称", "便名", "route_name"],
+    cls: ["車格", "車両格", "車両クラス", "vehicle_class", "truck_class"], count: ["便数", "便数(便/日)", "運行便数"],
+    planned: ["積載率計画", "計画積載率", "積載率計画(%)"], actual: ["積載率実績", "実績積載率", "積載率実績(%)"],
+    day: ["料金昼", "昼料金", "料金昼(円)"], night: ["料金夜", "夜料金", "料金夜(円)"],
+    drivers: ["人数", "ドライバー数", "運転者数"], vehicles: ["車数", "投入車数", "車両数"],
+  },
+  routes: {
+    mno: ["M-NO"], split: ["分割NO"], fc: ["From_会社名称"], fa: ["From_工区"], fp: ["From_出荷場"],
+    tc: ["To_会社名称"], ta: ["To_工区"], tp: ["To_受入場"], volume: ["荷量", "平均日荷量", "volume"],
+  },
+};
+const NUMERIC_FIELDS = {sites: ["lat", "lon"], trips: ["count", "drivers", "vehicles", "planned", "actual", "day", "night"], routes: ["volume"]};
+
+/* テンプレート */
+function templateGuide() {
+  const route = editCols("routes").map(c => c.xls);
+  return [
+    ["物流フローマップ 一括インポート用テンプレート"],
+    [],
+    ["使い方"],
+    ["1. 「拠点」「輸送ルート」「便情報」シートの2行目以降に入力します。使わないシートは空のままで構いません。"],
+    ["2. ダッシュボードの「データ編集」タブで「Excelファイルを選択…」から、このファイルを選びます。"],
+    ["3. 表示される取込内容を確認して「取込を実行」を押します。取込後も「元に戻す」で取り消せます。"],
+    [],
+    ["取込方法"],
+    ["更新＋追加: 同じキーの行は入力したセルだけ上書きし、ない行は追加します。空欄のセルは変更しません。"],
+    ["全置換: 行が入っているシートの内容をファイルの内容に置き換えます。空のシートは変更しません。"],
+    [],
+    ["シート", "キー（同じ行と判断する項目）", "入力のルール"],
+    ["拠点", "拠点名", "緯度・経度は数値で入力します。例: 緯度 35.0 / 経度 135.0"],
+    ["便情報", "便コード", "積載率は 0.7 でも 70 でも入力できます（1以下は比率として扱います）。料金は 円/便、便数は 便/日 です。"],
+    ["輸送ルート", "M-NO と 分割NO の組み合わせ", "From・Toの組み合わせごとにM-NOを付け、経路を分けるときは分割NOで区別します。受入場が違えば別のM-NOです。"],
+    ["", "", "From・Toの会社名称と工区は、続けると拠点名になるように入力します（例: A社 + 第1工区）。出荷場・受入場は未設定なら000です。"],
+    ["", "", "中継は中継1から順に詰めて入力します。区間数と同じ数の便コードが必要です。便名称は便情報から取得します。荷量は m³/日 です。"],
+    [],
+    ["記入例（輸送ルート）: このシートの内容は取り込まれません"],
+    route,
+    route.map(h => ({
+      "M-NO": 1, "分割NO": 1, "From_会社名称": "A社", "From_工区": "第1工区", "From_出荷場": "000",
+      [codeCol(0)]: "B01", [viaCol(0)]: "中継拠点A", [codeCol(1)]: "B02",
+      "To_会社名称": "B社", "To_工区": "第2工区", "To_受入場": "000", "荷量": 12.5,
+    }[h] ?? null)),
+  ];
+}
+function templateSheets(withData) {
+  const sites = exportRows("sites");
+  sites[0] = sites[0].map(h => ({site: "拠点名", lon: "経度", lat: "緯度", region: "地域"}[h] || h));
+  const routes = exportRows("routes"), trips = exportRows("trips");
+  const body = rows => (withData ? rows : [rows[0]]);
+  return [
+    {name: "説明", rows: templateGuide()},
+    {name: "拠点", rows: body(sites)},
+    {name: "輸送ルート", rows: body(routes)},
+    {name: "便情報", rows: body(trips)},
+  ];
+}
+function downloadTemplate(type) {
+  const name = type === "current" ? "物流データ_現在のデータ入り.xlsx" : "物流データ_テンプレート.xlsx";
+  downloadBlob(name, makeXlsx(templateSheets(type === "current")));
+}
+
+/* xlsxの読込（外部ライブラリなし） */
+async function unzipEntries(buffer) {
+  const view = new DataView(buffer), bytes = new Uint8Array(buffer);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 66000); i--) {
+    if (view.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error("Excelファイル（.xlsx）として読み取れません。");
+  const count = view.getUint16(eocd + 10, true);
+  let pos = view.getUint32(eocd + 16, true);
+  const dec = new TextDecoder(), files = new Map();
+  for (let i = 0; i < count; i++) {
+    if (view.getUint32(pos, true) !== 0x02014b50) throw new Error("Excelファイルの構造が壊れています。");
+    const method = view.getUint16(pos + 10, true), size = view.getUint32(pos + 20, true);
+    const nameLen = view.getUint16(pos + 28, true), extra = view.getUint16(pos + 30, true), comment = view.getUint16(pos + 32, true);
+    const local = view.getUint32(pos + 42, true);
+    const name = dec.decode(bytes.subarray(pos + 46, pos + 46 + nameLen));
+    files.set(name, {method, size, local});
+    pos += 46 + nameLen + extra + comment;
+  }
+  const read = async name => {
+    const f = files.get(name);
+    if (!f) return null;
+    const start = f.local + 30 + view.getUint16(f.local + 26, true) + view.getUint16(f.local + 28, true);
+    const data = bytes.subarray(start, start + f.size);
+    if (f.method === 0) return dec.decode(data);
+    if (f.method !== 8) throw new Error("対応していない圧縮形式です。");
+    if (typeof DecompressionStream === "undefined") throw new Error("このブラウザはExcelの読込に対応していません。最新のChromeまたはEdgeをご利用ください。");
+    const stream = new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    return dec.decode(await new Response(stream).arrayBuffer());
+  };
+  return {read, names: [...files.keys()]};
+}
+const parseXml = text => new DOMParser().parseFromString(text, "application/xml");
+const childEls = (el, local) => [...el.children].filter(c => c.localName === local);
+/* ふりがな（rPh）を除いて文字列を取り出す。 */
+function richText(el) {
+  let out = "";
+  for (const c of el.children) {
+    if (c.localName === "t") out += c.textContent;
+    else if (c.localName === "r") childEls(c, "t").forEach(t => { out += t.textContent; });
+  }
+  return out;
+}
+const colIndex = ref => { let n = 0; for (const ch of String(ref).replace(/\d+/g, "")) n = n * 26 + ch.charCodeAt(0) - 64; return n - 1; };
+async function readWorkbook(file) {
+  const zip = await unzipEntries(await file.arrayBuffer());
+  const wbText = await zip.read("xl/workbook.xml");
+  if (!wbText) throw new Error("Excelファイル（.xlsx）として読み取れません。");
+  const relsText = await zip.read("xl/_rels/workbook.xml.rels");
+  const targets = new Map([...parseXml(relsText).getElementsByTagNameNS("*", "Relationship")].map(r => [r.getAttribute("Id"), r.getAttribute("Target")]));
+  const sstText = await zip.read("xl/sharedStrings.xml");
+  const sst = sstText ? [...parseXml(sstText).getElementsByTagNameNS("*", "si")].map(richText) : [];
+  const out = [];
+  for (const s of parseXml(wbText).getElementsByTagNameNS("*", "sheet")) {
+    const rid = s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id") || s.getAttribute("r:id");
+    const target = String(targets.get(rid) || "");
+    const path = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
+    const text = await zip.read(path);
+    if (!text) continue;
+    const rows = [];
+    for (const row of parseXml(text).getElementsByTagNameNS("*", "row")) {
+      const cells = [];
+      let next = 0;
+      for (const c of childEls(row, "c")) {
+        const col = c.getAttribute("r") ? colIndex(c.getAttribute("r")) : next;
+        next = col + 1;
+        const type = c.getAttribute("t"), v = childEls(c, "v")[0];
+        let value = null;
+        if (type === "inlineStr") { const is = childEls(c, "is")[0]; value = is ? richText(is) : null; }
+        else if (type === "s") value = v ? sst[Number(v.textContent)] : null;
+        else if (type === "e") value = null;
+        else if (type === "str") value = v ? v.textContent : null;
+        else if (type === "b") value = v ? v.textContent === "1" : null;
+        else if (v) value = Number(v.textContent);
+        cells[col] = value;
+      }
+      rows[Number(row.getAttribute("r") || rows.length + 1) - 1] = cells;
+    }
+    out.push({name: s.getAttribute("name"), rows});
+  }
+  return out;
+}
+
+/* シートの見出しから、どのデータかを判定する。 */
+function classifySheet(sheet) {
+  const headerRow = sheet.rows.findIndex(r => r && r.some(v => !blank(v)));
+  if (headerRow < 0) return null;
+  const headers = Array.from(sheet.rows[headerRow], headerKey);
+  const find = names => { const set = aliasSet(names); return headers.findIndex(h => set.has(h)); };
+  const a = FIELD_ALIASES;
+  const route = {};
+  for (const f of Object.keys(a.routes)) route[f] = find(a.routes[f]);
+  const codes = [], vias = [];
+  headers.forEach((h, i) => {
+    const code = h.match(/^区間(\d+)便コード$/), via = h.match(/^(?:中継|via)_?(\d+)(?:名称|_?name)?$/);
+    if (code) codes.push([Number(code[1]), i]);
+    else if (via) vias.push([Number(via[1]), i]);
+  });
+  codes.sort((x, y) => x[0] - y[0]);
+  vias.sort((x, y) => x[0] - y[0]);
+  if (!codes.length && (headers.includes("ルートno") || headers.includes("ルート名"))) return {kind: "legacy", headerRow, sheet};
+  if (route.mno >= 0 && codes.length) {
+    return {kind: "routes", headerRow, sheet, route, codes: codes.map(v => v[1]), vias: vias.map(v => v[1])};
+  }
+  const fieldCols = kind => Object.fromEntries(Object.keys(a[kind]).map(f => [f, find(a[kind][f])]));
+  const site = fieldCols("sites");
+  if (site.site >= 0 && (site.lat >= 0 || site.lon >= 0 || site.region >= 0)) return {kind: "sites", headerRow, sheet, cols: site};
+  const tripCols = fieldCols("trips");
+  if (tripCols.code >= 0 && Object.keys(tripCols).some(f => f !== "code" && tripCols[f] >= 0)) return {kind: "trips", headerRow, sheet, cols: tripCols};
+  return null;
+}
+
+const cellText = v => (typeof v === "number" ? String(v) : cleanStr(v));
+function cellNumber(kind, field, v, row, sheetName, issues) {
+  if (blank(v)) return "";
+  let n = typeof v === "number" ? v : Number(String(v).normalize("NFKC").replace(/,/g, "").trim());
+  if (!Number.isFinite(n)) {
+    issues.push(`${sheetName} ${row}行: 「${v}」を数値として読み取れないため空欄にしました。`);
+    return "";
+  }
+  if (kind === "trips" && (field === "planned" || field === "actual") && n >= 0 && n <= 1) n = +(n * 100).toFixed(10);
+  return n;
+}
+/* シートの行を、編集データと同じ形へ変換する。 */
+function parseSheet(info, issues) {
+  const {kind, sheet, headerRow} = info, rows = [], present = new Set();
+  const dataRows = sheet.rows.slice(headerRow + 1);
+  const label = sheet.name;
+  if (kind === "legacy") {
+    issues.push(`${label}: 旧形式（From / ルート名 / ルートNo）のため取り込みません。テンプレートの列構成にしてください。`);
+    return {kind, rows: [], present, slots: 0};
+  }
+  if (kind === "routes") {
+    if (info.codes.length !== info.vias.length + 1) {
+      issues.push(`${label}: 便コード列数は中継列数+1が必要です（便コード=${info.codes.length}、中継=${info.vias.length}）。このシートは取り込みません。`);
+      return {kind, rows: [], present, slots: 0};
+    }
+    const slots = info.codes.length;
+    const fields = Object.entries(info.route).filter(([, c]) => c >= 0);
+    fields.forEach(([f]) => present.add(f));
+    info.vias.forEach((_, i) => present.add(`vias.${i}`));
+    info.codes.forEach((_, i) => present.add(`codes.${i}`));
+    dataRows.forEach((r, i) => {
+      if (!r || !r.some(v => !blank(v))) return;
+      const row = headerRow + i + 2;
+      const out = {_row: row, vias: info.vias.map(c => cellText(r[c])), codes: info.codes.map(c => cellText(r[c]))};
+      Object.keys(info.route).forEach(f => { out[f] = ""; });
+      for (const [f, c] of fields) {
+        if (f === "volume") out[f] = cellNumber(kind, f, r[c], row, label, issues);
+        else if (f === "fp" || f === "tp") out[f] = pointCode(r[c]);
+        else out[f] = cellText(r[c]);
+      }
+      if (blank(out.mno) || blank(out.split)) {
+        issues.push(`${label} ${row}行: M-NOまたは分割NOが空欄のため読み飛ばしました。`);
+        return;
+      }
+      rows.push(out);
+    });
+    return {kind, rows, present, slots};
+  }
+  const keyField = kind === "sites" ? "site" : "code";
+  Object.entries(info.cols).forEach(([f, c]) => { if (c >= 0) present.add(f); });
+  const blankRow = newRow(kind);
+  dataRows.forEach((r, i) => {
+    if (!r || !r.some(v => !blank(v))) return;
+    const row = headerRow + i + 2;
+    const out = {...blankRow, _row: row};
+    for (const f of present) {
+      const c = info.cols[f];
+      out[f] = NUMERIC_FIELDS[kind].includes(f) ? cellNumber(kind, f, r[c], row, label, issues) : cellText(r[c]);
+    }
+    if (blank(out[keyField])) {
+      issues.push(`${label} ${row}行: ${kind === "sites" ? "拠点名" : "便コード"}が空欄のため読み飛ばしました。`);
+      return;
+    }
+    rows.push(out);
+  });
+  return {kind, rows, present, slots: 0};
+}
+
+const importKey = {
+  sites: r => siteKey(r.site),
+  trips: r => cleanStr(r.code),
+  routes: r => `${cleanStr(r.mno)}\u0001${cleanStr(r.split)}`,
+};
+const IMPORT_FIELDS = {
+  sites: ["lat", "lon", "region"],
+  trips: ["name", "cls", "count", "drivers", "vehicles", "planned", "actual", "day", "night"],
+};
+const sameValue = (a, b) => {
+  if (blank(a) && blank(b)) return true;
+  if (typeof a === "number" && typeof b === "number") return Math.abs(a - b) < 1e-6;
+  return String(a) === String(b);
+};
+function importFields(kind, slots) {
+  if (kind !== "routes") return IMPORT_FIELDS[kind];
+  return ["fc", "fa", "fp", "tc", "ta", "tp", "volume", ...Array.from({length: slots}, (_, i) => `codes.${i}`), ...Array.from({length: slots - 1}, (_, i) => `vias.${i}`)];
+}
+
+/* targetへ取込結果を反映し、件数を返す。 */
+function mergeImport(target, tables, mode) {
+  const stats = {};
+  const routeTable = tables.find(t => t.kind === "routes");
+  if (routeTable && routeTable.slots > target.slots) {
+    target.slots = routeTable.slots;
+    target.routes.forEach(r => { r.vias = pad(r.vias, target.slots - 1); r.codes = pad(r.codes, target.slots); });
+  }
+  for (const kind of IMPORT_ORDER) {
+    const table = tables.find(t => t.kind === kind);
+    if (!table || !table.rows.length) continue;
+    const key = importKey[kind], fields = importFields(kind, target.slots);
+    const oldMap = new Map();
+    target[kind].forEach(r => { if (!oldMap.has(key(r))) oldMap.set(key(r), r); });
+    const s = {add: 0, update: 0, same: 0, remove: 0, dup: 0};
+    const seen = new Set(), result = mode === "replace" ? [] : [...target[kind]];
+    const resultIndex = new Map();
+    for (const raw of table.rows) {
+      const fr = JSON.parse(JSON.stringify(raw));
+      delete fr._row;
+      if (kind === "routes") {
+        fr.vias = pad(fr.vias, target.slots - 1); fr.codes = pad(fr.codes, target.slots);
+      }
+      const k = key(fr);
+      const repeated = seen.has(k);
+      if (repeated) s.dup++;
+      seen.add(k);
+      const old = oldMap.get(k);
+      if (mode === "upsert" && old) {
+        const idx = target[kind].indexOf(old);
+        const current = result[idx];
+        const next = JSON.parse(JSON.stringify(current));
+        let changed = false;
+        for (const f of fields) {
+          if (!table.present.has(f) || blank(getF(fr, f))) continue;
+          if (!sameValue(getF(next, f), getF(fr, f))) { setF(next, f, getF(fr, f)); changed = true; }
+        }
+        result[idx] = next;
+        if (!repeated) { if (changed) s.update++; else s.same++; }
+        continue;
+      }
+      if (repeated && resultIndex.has(k)) { result[resultIndex.get(k)] = fr; continue; }
+      resultIndex.set(k, result.length);
+      result.push(fr);
+      if (!old) s.add++;
+      else if (fields.every(f => sameValue(getF(old, f), getF(fr, f)))) s.same++;
+      else s.update++;
+    }
+    if (mode === "replace") s.remove = [...oldMap.keys()].filter(k => !seen.has(k)).length;
+    target[kind] = result;
+    stats[kind] = s;
+  }
+  return stats;
+}
+
+/* 実際の検証規則で取込後の状態を試算し、現在のデータは元へ戻す。 */
+function simulateImport(tables, mode) {
+  const before = JSON.parse(JSON.stringify(editSnapshot()));
+  const beforeReport = D.report;
+  const next = JSON.parse(JSON.stringify(before));
+  const stats = mergeImport(next, tables, mode);
+  Object.assign(E, next);
+  normalizeData();
+  const count = l => D.report.filter(r => r["レベル"] === l).length;
+  const result = {stats, errors: count("エラー"), warnings: count("警告"), errorList: D.report.filter(r => r["レベル"] === "エラー").slice(0, 8)};
+  Object.assign(E, before);
+  normalizeData();
+  D.report = beforeReport;
+  return result;
+}
+
+async function handleImportFile(input) {
+  const file = input.files && input.files[0];
+  input.value = "";
+  if (!file) return;
+  importState = {fileName: file.name, mode: "upsert", tables: [], issues: [], ignored: [], error: null, preview: null};
+  try {
+    const sheets = await readWorkbook(file);
+    for (const sheet of sheets) {
+      const info = classifySheet(sheet);
+      if (!info) { if (sheet.name !== "説明") importState.ignored.push(sheet.name); continue; }
+      const table = parseSheet(info, importState.issues);
+      table.sheetName = sheet.name;
+      if (table.kind === "legacy") continue;
+      const same = importState.tables.find(t => t.kind === table.kind);
+      if (same) {
+        same.rows.push(...table.rows); table.present.forEach(f => same.present.add(f));
+        same.slots = Math.max(same.slots, table.slots); same.sheetName += `、${sheet.name}`;
+      } else importState.tables.push(table);
+    }
+    if (!importState.tables.some(t => t.rows.length)) {
+      importState.error = "取り込める行がありません。テンプレートの2行目以降に入力されているか、見出しが変更されていないか確認してください。";
+    } else refreshImportPreview();
+  } catch (err) {
+    importState.error = `読み込めませんでした。${err && err.message ? err.message : err}`;
+  }
+  renderImportBox();
+}
+function refreshImportPreview() {
+  if (!importState || importState.error) return;
+  importState.preview = simulateImport(importState.tables, importState.mode);
+  renderImportBox();
+}
+function renderImportBox() {
+  const box = $("import-box");
+  if (!box) return;
+  const st = importState;
+  if (!st) { box.innerHTML = ""; return; }
+  if (st.error) {
+    box.innerHTML = `<div class="import-card"><h4>${esc(st.fileName)}</h4><div class="import-warn">${esc(st.error)}</div><div><button class="btn" data-import-cancel="1">閉じる</button></div></div>`;
+    return;
+  }
+  const p = st.preview;
+  const replace = st.mode === "replace";
+  const rows = st.tables.filter(t => t.rows.length).map(t => {
+    const s = p.stats[t.kind];
+    return `<tr><td>${IMPORT_LABEL[t.kind]}</td><td class="l">${esc(t.sheetName)}</td><td>${t.rows.length}</td><td>${s.add}</td><td>${s.update}</td><td>${s.same}</td><td>${s.remove}</td><td>${s.dup}</td></tr>`;
+  }).join("");
+  const removed = st.tables.reduce((a, t) => a + ((p.stats[t.kind] || {}).remove || 0), 0);
+  const notes = [...st.issues.map(esc)];
+  if (st.ignored.length) notes.push(`次のシートは見出しを判別できないため取り込みません: ${st.ignored.map(esc).join("、")}`);
+  box.innerHTML = `<div class="import-card">
+    <h4>取込内容の確認: ${esc(st.fileName)}</h4>
+    <div class="import-modes">
+      <label><input type="radio" name="import-mode" value="upsert" ${replace ? "" : "checked"}>更新＋追加（入力したセルだけ上書き、空欄は変更しない）</label>
+      <label><input type="radio" name="import-mode" value="replace" ${replace ? "checked" : ""}>全置換（行が入っているシートの内容へ置き換える）</label>
+    </div>
+    <table><thead><tr><th>データ</th><th>シート</th><th>ファイルの行数</th><th>追加</th><th>更新</th><th>変更なし</th><th>削除</th><th>ファイル内の重複</th></tr></thead><tbody>${rows}</tbody></table>
+    ${removed ? `<div class="import-warn">既存の${removed}行が削除されます。</div>` : ""}
+    <div style="font-size:12px">取込後の検証: <span class="lvl エラー">✕ エラー ${p.errors}件</span>　<span class="lvl 警告">▲ 警告 ${p.warnings}件</span>${p.errors ? "　エラーのある行は取り込まれますが、修正するまで地図と集計から除外されます。" : ""}</div>
+    ${p.errorList.length ? `<ul>${p.errorList.map(r => `<li>${esc(r["シート"])} ${r["行"] == null ? "" : `${r["行"]}行: `}${esc(r["内容"])}</li>`).join("")}${p.errors > p.errorList.length ? `<li>ほか${p.errors - p.errorList.length}件（取込後に「データ検証」で確認できます）</li>` : ""}</ul>` : ""}
+    ${notes.length ? `<ul>${notes.map(n => `<li>${n}</li>`).join("")}</ul>` : ""}
+    <div class="edit-row"><button class="btn primary" data-import-run="1">取込を実行</button><button class="btn" data-import-cancel="1">キャンセル</button></div>
+  </div>`;
+}
+function runImport() {
+  const st = importState;
+  if (!st || !st.preview) return;
+  pushUndo();
+  const stats = mergeImport(E, st.tables, st.mode);
+  importState = null;
+  const parts = Object.entries(stats).map(([k, s]) => `${IMPORT_LABEL[k]} 追加${s.add}・更新${s.update}${s.remove ? `・削除${s.remove}` : ""}`);
+  editNote = `「${st.fileName}」を取り込みました（${parts.join(" / ")}）。「元に戻す」で取り消せます。`;
+  editSearch = "";
+  afterEdit(true);
+}
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# macOS / Jupyter
+.DS_Store
+.ipynb_checkpoints/
+__pycache__/
+*.pyc
+.venv/
+
+# 生成物（ノートブックを実行すれば作り直せる）
+出力/
+アーカイブ/出力/
+
+# サーバーの実行時データ（アカウント・ログ・秘密鍵）。Gitに入れない
+server/data/
+
+# Excelの一時ファイル
+~$*
