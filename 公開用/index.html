@@ -69,6 +69,22 @@ nav.tabs button[aria-selected=true]{color:var(--ink);font-weight:650;border-colo
 #highlight-chip.on{display:inline-flex}
 #pick-chip{display:none;align-items:center;gap:7px;background:#fff3d6;border-radius:6px;padding:3px 8px;font-size:12px;font-weight:600}
 #pick-chip.on{display:inline-flex}
+#server-bar{display:none;align-items:center;gap:12px;flex-wrap:wrap;margin-left:auto;font-size:12px;color:var(--ink-2)}
+#server-bar.on{display:flex}
+#server-bar form{margin:0}
+#save-dialog{border:1px solid var(--line-strong);border-radius:10px;padding:18px 20px;width:min(420px,calc(100vw - 32px));color:var(--ink);font:13px/1.5 inherit}
+#save-dialog::backdrop{background:rgba(0,0,0,.35)}
+#save-dialog h2{margin:0 0 6px;font-size:15px}
+#save-dialog label{display:block;margin:10px 0 3px;color:var(--ink-2)}
+#save-dialog input{width:100%;font:inherit;padding:6px 9px;border:1px solid var(--line-strong);border-radius:6px}
+#save-dialog .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+#save-error{color:#b3261e;min-height:1.4em;margin:8px 0 0}
+#via-chip{display:none;align-items:center;gap:9px;flex-wrap:wrap;background:#fff3d6;border-radius:6px;padding:3px 8px;font-size:12px}
+#via-chip.on{display:inline-flex}
+#via-text{font-weight:600}
+#via-save{display:none}
+#via-save.on{display:inline}
+.via-pin{width:18px;height:18px;border-radius:50%;background:#eb6834;border:2px solid #fff;box-shadow:0 0 0 1px #8a3a17;color:#fff;font-size:10px;font-weight:700;line-height:14px;text-align:center;cursor:grab}
 #map.picking{cursor:crosshair}
 #map.picking .leaflet-grab{cursor:crosshair}
 #map.picking path.leaflet-interactive{pointer-events:none}
@@ -188,7 +204,20 @@ label.btn{display:inline-block;cursor:pointer}
 <header class="top">
   <h1 id="title"></h1>
   <span class="meta" id="meta"></span>
+  <span id="server-bar"></span>
 </header>
+<dialog id="save-dialog" aria-labelledby="save-title">
+  <form id="save-form">
+    <h2 id="save-title">変更をサーバーに保存</h2>
+    <div id="save-who"></div>
+    <label for="save-password">パスワード（本人確認）</label>
+    <input type="password" id="save-password" autocomplete="current-password" required>
+    <label for="save-comment">変更理由（任意。操作ログに記録されます）</label>
+    <input type="text" id="save-comment" maxlength="200">
+    <p id="save-error" role="alert"></p>
+    <div class="acts"><button type="button" class="btn" id="save-cancel">キャンセル</button><button type="submit" class="btn primary" id="save-submit">保存</button></div>
+  </form>
+</dialog>
 <section id="kpis" aria-label="主要指標"></section>
 <div class="layout">
   <aside aria-label="絞込条件">
@@ -216,8 +245,15 @@ label.btn{display:inline-block;cursor:pointer}
           <button data-mode="leg" aria-pressed="false">個別経路</button>
         </span>
         <label class="toggle"><input id="labels" type="checkbox" checked>拠点名</label>
+        <span class="seg" id="shape" role="group" aria-label="線の形">
+          <button data-shape="road" aria-pressed="true" title="実際の道路に沿って描く">道路</button>
+          <button data-shape="straight" aria-pressed="false" title="拠点間を直線で結ぶ">直線</button>
+          <button data-shape="curve" aria-pressed="false" title="拠点間を曲線で結ぶ（往復が見分けやすい）">曲線</button>
+        </span>
+        <button class="link-btn" id="via-save" title="修正した道路ルートの経由地をファイルに保存します。輸送ルートフォルダに置くと、ノートブックの次回実行にも反映されます。">経由地を保存</button>
         <span id="highlight-chip"><span id="highlight-text"></span><button class="link-btn" id="highlight-clear">解除</button></span>
         <span id="pick-chip"><span id="pick-text"></span><button class="link-btn" id="pick-cancel">キャンセル</button></span>
+        <span id="via-chip"><span id="via-text"></span><span id="via-note"></span><button class="link-btn" id="via-clear">自動ルートに戻す</button><button class="link-btn" id="via-done">完了</button></span>
       </div>
       <div id="map"></div>
     </section>
@@ -229,7 +265,7 @@ label.btn{display:inline-block;cursor:pointer}
   </main>
 </div>
 <div id="tip" role="status"></div>
-<script id="payload" type="application/json">{"title": "工場間物流フローマップ", "unit": "m³/日", "generated": "公開版", "sources": ["輸送ルート.xlsx", "便情報.xlsx"], "meta": {"site_sheet": "拠点", "site_file": "拠点.xlsx", "trip_sheet": "便情報", "transport_sheet": "輸送ルート", "route_slots": 4, "near_meters": 500}, "tripOrder": [], "presets": [], "sites": [], "shipments": [], "legs": [], "trips": {}, "report": []}</script>
+<script id="payload" type="application/json">{"title": "工場間物流フローマップ", "unit": "m³/日", "generated": "公開版", "sources": ["輸送ルート.xlsx", "便情報.xlsx"], "meta": {"site_sheet": "拠点", "site_file": "拠点.xlsx", "trip_sheet": "便情報", "transport_sheet": "輸送ルート", "route_slots": 4, "near_meters": 500}, "tripOrder": [], "presets": [], "sites": [], "roads": [], "routeServer": "https://router.project-osrm.org", "routeTolerance": 10, "shipments": [], "legs": [], "trips": {}, "report": []}</script>
 <script>
 "use strict";
 // 初期化前のページ全体を控える（編集済みHTMLの保存に使う）。
@@ -244,6 +280,26 @@ const val = (v, suffix = "", d = 0) => v == null ? "未入力" : num(v, d) + suf
 const shortName = s => s;
 const siteByName = new Map(D.sites.map(s => [s.site, s]));
 const shipmentById = new Map(D.shipments.map(s => [s.id, s]));
+/* 実際の道路ルート（ノートブックで事前に取得）。拠点の座標が取得時から変わった区間には使わない。 */
+if (!D.roads) D.roads = [];
+/* 輸送手段。便情報の「輸送手段」で便ごとに決まる。空欄はトラック。 */
+const TRUCK = "トラック", RAIL = "鉄道", SHIP = "船便";
+function normMode(v) {
+  const t = String(v == null ? "" : v).normalize("NFKC").trim().toLowerCase();
+  if (/船|海|フェリー|ship|sea|ferry/.test(t)) return SHIP;
+  if (/鉄|貨車|列車|rail|train/.test(t)) return RAIL;
+  return TRUCK;
+}
+const modeOf = code => normMode((hasKey(D.trips, code) ? D.trips[code] : {}).mode);
+const PART_LABEL = {truck: "トラック", ship: "航路", rail: "線路"};
+const roadKey = (from, to, mode) => from + SEP + to + SEP + (mode || TRUCK);
+const roadIndex = new Map(D.roads.map(r => [roadKey(r.from, r.to, r.mode), r]));
+function roadFor(from, to, mode) {
+  const r = roadIndex.get(roadKey(from, to, mode)), a = siteByName.get(from), b = siteByName.get(to);
+  if (!r || !a || !b) return null;
+  const same = (s, p) => Math.abs(s.lat - p[0]) < 2e-5 && Math.abs(s.lon - p[1]) < 2e-5;
+  return same(a, r.a) && same(b, r.b) ? r : null;
+}
 const hasKey = (obj, k) => Object.prototype.hasOwnProperty.call(obj, k);
 const trip = code => (hasKey(D.trips, code) ? D.trips[code] : null);
 /* 経路の文字列。出荷場・受入場まで示すので、受入場だけ違う行も区別できる。 */
@@ -257,7 +313,7 @@ const COLORS = {out: "#2a78d6", in: "#eb6834", relay: "#1baf7a", both: "#52514e"
 const state = {
   f: {origin: new Set(), destination: new Set(), through: new Set(), code: new Set(), cls: new Set()},
   volMin: null, volMax: null, viaOnly: false, includeZero: false,
-  mode: "edge", tab: "map", highlight: null, detail: "routes", topN: 15, preset: D.presets.length ? D.presets[0].name : "全体", level: "すべて",
+  mode: "edge", shape: roadIndex.size ? "road" : "curve", via: null, tab: "map", highlight: null, detail: "routes", topN: 15, preset: D.presets.length ? D.presets[0].name : "全体", level: "すべて",
   ships: [], legs: [],
 };
 
@@ -293,6 +349,19 @@ function edgeGroups(legs) {
   return [...map.values()];
 }
 
+/* 地図用: 同じ区間でも輸送手段が違えば別の線にする。 */
+function modeGroups(legs) {
+  const map = new Map();
+  for (const l of legs) {
+    const mode = modeOf(l.code), k = roadKey(l.from, l.to, mode);
+    if (!map.has(k)) map.set(k, {key: k, from: l.from, to: l.to, mode, volume: 0, legs: []});
+    const e = map.get(k);
+    e.volume += l.volume;
+    e.legs.push(l);
+  }
+  return [...map.values()];
+}
+
 function siteMetrics(ships, legs) {
   const m = new Map(D.sites.map(s => [s.site, {site: s.site, region: s.region, outbound: 0, inbound: 0, transit: 0, routes: new Set()}]));
   for (const s of ships) {
@@ -316,7 +385,7 @@ function tripMetrics(legs) {
     const dayCost = t.count != null && t.day != null ? t.count * t.day : null;
     const nightCost = t.count != null && t.night != null ? t.count * t.night : null;
     return {
-      code: u.code, registered: !!trip(u.code), name: t.name || "", cls: t.cls || "", count: t.count ?? null,
+      code: u.code, registered: !!trip(u.code), name: t.name || "", cls: t.cls || "", mode: modeOf(u.code), count: t.count ?? null,
       vehicles: t.vehicles ?? null, drivers: t.drivers ?? null, planned: t.planned ?? null, actual: t.actual ?? null,
       gap: t.planned != null && t.actual != null ? t.actual - t.planned : null,
       sections: u.sections.size, routes: u.sids.size, volume: u.volume,
@@ -379,13 +448,15 @@ function initMap() {
   });
   L.control.layers({"OpenStreetMap": osm, "淡色地図（国土地理院）": pale, "標準地図（国土地理院）": std}, null, {position: "topright"}).addTo(map);
   L.control.scale({imperial: false}).addTo(map);
+  map.attributionControl.addAttribution('道路ルート: <a href="https://project-osrm.org/" target="_blank" rel="noopener">OSRM</a>');
+  viaLayer = L.layerGroup().addTo(map);
   flowLayer = L.layerGroup().addTo(map);
   nodeLayer = L.layerGroup().addTo(map);
   labelLayer = L.layerGroup().addTo(map);
   const legend = L.control({position: "bottomleft"});
   legend.onAdd = () => { legendEl = L.DomUtil.create("div", "flow-legend"); L.DomEvent.disableClickPropagation(legendEl); return legendEl; };
   legend.addTo(map);
-  map.on("click", e => { pickAt(e.latlng); });
+  map.on("click", e => { if (!pickAt(e.latlng)) viaAt(e.latlng); });
   map.on("zoomend", drawMap);
   map.on("resize", drawMap);
   map.setView([36.5, 137.5], 5);
@@ -474,7 +545,59 @@ function curvePoints(a, b, offset, zoom) {
   return {line, at, len};
 }
 
+/* 道路ルートを画面座標の折れ線にする。shift は進行方向の左側へずらす量（px）。
+   戻り値は curvePoints と同じ形（line: 緯度経度の列, at(t): 位置と向き, len: 画面上の長さ）。 */
+function roadPoints(road, a, b, shift, zoom) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+  const nx = dy / d * shift, ny = -dx / d * shift;
+  const pts = [{x: a.x, y: a.y}];
+  let last = pts[0];
+  // 輸送手段が切り替わる点（港・駅）は間引かず、折れ線の中での位置を控える
+  const ends = (road.parts || []).map(p => p.end), cuts = [];
+  road.line.forEach((ll, i) => {
+    const p = map.project(ll, zoom), x = p.x + nx, y = p.y + ny, cut = ends.indexOf(i);
+    if (cut < 0 && Math.hypot(x - last.x, y - last.y) < 1.5) return;  // 画面上で見分けられない点は省く
+    last = {x, y};
+    pts.push(last);
+    if (cut >= 0) cuts[cut] = pts.length - 1;
+  });
+  pts.push({x: b.x, y: b.y});
+  if (cuts.length) cuts[cuts.length - 1] = pts.length - 1;
+  const cum = [0];
+  for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+  const len = cum[cum.length - 1];
+  const at = t => {
+    const target = t * len;
+    let i = 1;
+    while (i < pts.length - 1 && cum[i] < target) i++;
+    const p = pts[i - 1], q = pts[i], seg = cum[i] - cum[i - 1] || 1, u = (target - cum[i - 1]) / seg;
+    return {x: p.x + (q.x - p.x) * u, y: p.y + (q.y - p.y) * u, tx: q.x - p.x, ty: q.y - p.y};
+  };
+  return {line: pts.map(p => map.unproject([p.x, p.y], zoom)), at, len, cuts};
+}
+
+/* 輸送手段ごとの線の描き方。船は破線、鉄道は白黒の縞にする。 */
+function drawModeLine(line, mode, style) {
+  const {color, weight, opacity, dash} = style;
+  if (mode === "ship") {
+    L.polyline(line, {color, weight, opacity, dashArray: `${Math.max(7, weight * 1.6)} ${Math.max(6, weight * 1.2)}`, interactive: false, lineCap: "butt"}).addTo(flowLayer);
+  } else if (mode === "rail") {
+    L.polyline(line, {color, weight, opacity, interactive: false, lineCap: "butt"}).addTo(flowLayer);
+    L.polyline(line, {color: "#fff", weight: Math.max(1.2, weight - 2.4), opacity, dashArray: "7 7", interactive: false, lineCap: "butt"}).addTo(flowLayer);
+  } else {
+    L.polyline(line, {color, weight, opacity, dashArray: dash, interactive: false, lineCap: "butt"}).addTo(flowLayer);
+  }
+}
+
+/* 拠点間を直線で結ぶ。shift は進行方向の左側へずらす量（px）。 */
+function straightPoints(a, b, shift, zoom) {
+  const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy) || 1;
+  const nx = dy / d * shift, ny = -dx / d * shift;
+  return roadPoints({line: []}, {x: a.x + nx, y: a.y + ny}, {x: b.x + nx, y: b.y + ny}, 0, zoom);
+}
+
 function isFocused(group) {
+  if (state.via) return group.from === state.via.from && group.to === state.via.to && group.mode === TRUCK;
   if (state.highlight) return group.legs.some(l => l.sid === state.highlight);
   if (state.f.code.size) return group.legs.some(l => state.f.code.has(l.code));
   return true;
@@ -489,16 +612,17 @@ function drawMap() {
 
   let groups;
   if (state.mode === "edge") {
-    groups = edgeGroups(legs).map(e => ({...e, index: 0}));
+    groups = modeGroups(legs).map(e => ({...e, index: 0}));
   } else {
     const seen = new Map();
     groups = legs.map(l => {
       const k = l.from + SEP + l.to, index = seen.get(k) || 0;
       seen.set(k, index + 1);
-      return {key: k + SEP + l.sid + SEP + l.seq, from: l.from, to: l.to, volume: l.volume, legs: [l], index};
+      return {key: k + SEP + l.sid + SEP + l.seq, from: l.from, to: l.to, mode: modeOf(l.code), volume: l.volume, legs: [l], index};
     });
   }
   groups = groups.filter(g => g.from !== g.to);
+  const directed = new Set(groups.map(g => g.from + SEP + g.to));
   const positive = groups.map(g => g.volume).filter(v => v > 0).sort((a, b) => a - b);
   const min = positive[0] || 0, max = positive[positive.length - 1] || 1;
 
@@ -518,12 +642,26 @@ function drawMap() {
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
     const base = dist < 8 ? 0 : Math.min(dist * .15, 44) + 2;
     const offset = state.mode === "edge" ? base : base * (1 + g.index * .45) + g.index * 7;
-    const {line, at, len} = curvePoints(a, b, offset, zoom);
+    // 道路ルートがあれば道路に沿って描く。往復がある区間は左側通行の向きに少しずらし、重ならないようにする。
+    // 道路ルートのない区間は、「道路」を選んでいても曲線で描く。
+    const road = roadFor(g.from, g.to, g.mode);
+    const shift = (directed.has(g.to + SEP + g.from) ? w / 2 + 1 : 0) + g.index * 6;
+    const onRoad = state.shape === "road" && !!road;
+    const {line, at, len, cuts} = onRoad ? roadPoints(road, a, b, shift, zoom)
+      : state.shape === "straight" ? straightPoints(a, b, shift, zoom)
+      : curvePoints(a, b, offset, zoom);
     const op = focused ? .9 : .13;
-    const tip = `<b>${esc(g.from)} → ${esc(g.to)}</b><br>${state.mode === "edge" ? "区間総荷量" : "経路荷量"}: <b>${num(g.volume)} ${esc(UNIT)}</b><br>便数: ${new Set(g.legs.map(l => l.code)).size}便 / クリックで詳細`;
+    const tip = `<b>${esc(g.from)} → ${esc(g.to)}</b><br>${state.mode === "edge" ? "区間総荷量" : "経路荷量"}: <b>${num(g.volume)} ${esc(UNIT)}</b><br>便数: ${new Set(g.legs.map(l => l.code)).size}便${g.mode !== TRUCK ? `<br>輸送手段: ${esc(g.mode)}` : ""}${road ? `<br>距離: ${num(road.km, 1)} km` : ""} / クリックで詳細`;
     const dash = g.volume > 0 ? null : "4 5";
     if (focused) L.polyline(line, {color: "#fff", weight: w + 2.5, opacity: .85, interactive: false}).addTo(flowLayer);
-    L.polyline(line, {color, weight: w, opacity: op, dashArray: dash, interactive: false, lineCap: "butt"}).addTo(flowLayer);
+    const lineStyle = {color, weight: w, opacity: op, dash};
+    if (onRoad && cuts && cuts.length > 1) {
+      // 港・駅までのトラック区間と、航路・線路の区間を描き分ける
+      let from = 0;
+      road.parts.forEach((part, i) => { drawModeLine(line.slice(from, cuts[i] + 1), part.mode, lineStyle); from = cuts[i]; });
+    } else {
+      drawModeLine(line, g.mode === SHIP ? "ship" : g.mode === RAIL ? "rail" : "truck", lineStyle);
+    }
     if (len >= 24) {
       const c = at(.56), tl = Math.hypot(c.tx, c.ty) || 1, ux = c.tx / tl, uy = c.ty / tl;
       const s = 5 + w * .62;
@@ -546,6 +684,7 @@ function drawMap() {
     m.on("click", e => { L.DomEvent.stopPropagation(e); openSitePopup(r, role, ll); });
   }
   if ($("labels").checked) drawLabels(metrics, pos, zoom, onPath);
+  drawVia();
   renderLegend(min, max, positive);
 }
 
@@ -571,6 +710,17 @@ function drawLabels(metrics, pos, zoom, onPath) {
   }
 }
 
+/* 船便・鉄道の便があるときだけ、線種の説明を凡例に出す。 */
+function modeLegend() {
+  const used = new Set(state.legs.map(l => modeOf(l.code)));
+  if (!used.has(SHIP) && !used.has(RAIL)) return "";
+  const c = "#6250d6";
+  const rows = [`<div class="row"><span class="line" style="height:4px;background:${c}"></span>トラック</div>`];
+  if (used.has(RAIL)) rows.push(`<div class="row"><span class="line" style="height:5px;border-radius:0;border:1px solid ${c};box-sizing:border-box;background:repeating-linear-gradient(90deg,${c} 0 6px,#fff 6px 12px)"></span>鉄道（線路）</div>`);
+  if (used.has(SHIP)) rows.push(`<div class="row"><span class="line" style="height:4px;border-radius:0;background:repeating-linear-gradient(90deg,${c} 0 8px,transparent 8px 14px)"></span>船便（航路）</div>`);
+  return `<div style="margin-top:6px"><b>輸送手段</b></div>${rows.join("")}`;
+}
+
 function renderLegend(min, max, positive) {
   if (!legendEl) return;
   const median = positive.length ? positive[Math.floor(positive.length / 2)] : 0;
@@ -579,7 +729,7 @@ function renderLegend(min, max, positive) {
   const roles = [["出荷", COLORS.out], ["入荷", COLORS.in], ["入出荷", COLORS.both], ["中継", COLORS.relay]]
     .map(([n, c]) => `<div class="row"><span class="dot" style="background:${c}"></span>${n}</div>`).join("");
   if (legendOpen == null) legendOpen = map.getSize().x >= 620;
-  legendEl.innerHTML = `<details id="legend-box"${legendOpen ? " open" : ""}><summary>凡例</summary><b>${state.mode === "edge" ? "区間荷量" : "経路荷量"}（${esc(UNIT)}）</b>${lines}<div style="margin-top:6px"><b>拠点（大きさ=活動量）</b></div><div class="roles">${roles}</div></details>`;
+  legendEl.innerHTML = `<details id="legend-box"${legendOpen ? " open" : ""}><summary>凡例</summary><b>${state.mode === "edge" ? "区間荷量" : "経路荷量"}（${esc(UNIT)}）</b>${lines}${modeLegend()}<div style="margin-top:6px"><b>拠点（大きさ=活動量）</b></div><div class="roles">${roles}</div></details>`;
   $("legend-box").addEventListener("toggle", e => { legendOpen = e.target.open; });
 }
 
@@ -589,18 +739,149 @@ function renderHighlightChip() {
   $("highlight-text").textContent = on ? `${routeLabel(shipmentById.get(state.highlight))}: ${pathText(state.highlight)}（${num(shipmentById.get(state.highlight).volume)} ${UNIT}）` : "";
 }
 
+/* ---------- 道路ルートの修正（経由地） ---------- */
+let viaLayer = null, viaSeq = 0;
+const setShape = shape => {
+  state.shape = shape;
+  document.querySelectorAll("#shape button").forEach(x => x.setAttribute("aria-pressed", x.dataset.shape === shape));
+};
+const viaSaveFlag = () => $("via-save").classList.toggle("on", D.roads.some(r => r.via && r.via.length));
+
+/* Douglas-Peucker法で [経度, 緯度] の列を間引く（ノートブック側と同じ許容誤差）。 */
+function simplifyLine(points, tolerance) {
+  if (points.length < 3 || !(tolerance > 0)) return points;
+  const kx = 111320 * Math.cos(points[0][1] * Math.PI / 180);
+  const xy = points.map(p => [p[0] * kx, p[1] * 110540]);
+  const keep = new Uint8Array(points.length);
+  keep[0] = keep[points.length - 1] = 1;
+  const stack = [[0, points.length - 1]];
+  while (stack.length) {
+    const [first, last] = stack.pop();
+    if (last - first < 2) continue;
+    const [x1, y1] = xy[first], [x2, y2] = xy[last], dx = x2 - x1, dy = y2 - y1, norm = Math.hypot(dx, dy);
+    let worst = -1, index = first;
+    for (let i = first + 1; i < last; i++) {
+      const dist = norm ? Math.abs(dy * (xy[i][0] - x1) - dx * (xy[i][1] - y1)) / norm : Math.hypot(xy[i][0] - x1, xy[i][1] - y1);
+      if (dist > worst) { worst = dist; index = i; }
+    }
+    if (worst > tolerance) { keep[index] = 1; stack.push([first, index], [index, last]); }
+  }
+  return points.filter((_, i) => keep[i]);
+}
+
+function startVia(from, to) {
+  const a = siteByName.get(from), b = siteByName.get(to);
+  if (!map || !a || !b) return;
+  stopPick();
+  const road = roadFor(from, to);
+  state.via = {from, to, pts: road && road.via ? road.via.map(p => [...p]) : [], note: ""};
+  state.highlight = null;
+  setShape("road");
+  map.closePopup();
+  $("map").classList.add("picking");
+  $("via-chip").classList.add("on");
+  map.fitBounds(road ? L.latLngBounds(road.line) : [[a.lat, a.lon], [b.lat, b.lon]], {padding: [60, 60], maxZoom: 14, animate: false});
+  drawMap();
+  if (!road) reroute();
+}
+function stopVia() {
+  if (!state.via) return;
+  state.via = null;
+  viaSeq += 1;
+  $("via-chip").classList.remove("on");
+  $("map").classList.remove("picking");
+  if (viaLayer) viaLayer.clearLayers();
+  drawMap();
+}
+/* クリックした地点を、発地から着地までの並びの中で遠回りが最も小さくなる位置へ入れる。 */
+function viaAt(latlng) {
+  const v = state.via;
+  if (!v) return;
+  const a = siteByName.get(v.from), b = siteByName.get(v.to);
+  const chain = [[a.lat, a.lon], ...v.pts, [b.lat, b.lon]], p = [+latlng.lat.toFixed(6), +latlng.lng.toFixed(6)];
+  const gap = (m, n) => map.distance(m, n);
+  let best = 0, cost = Infinity;
+  for (let i = 0; i < chain.length - 1; i++) {
+    const extra = gap(chain[i], p) + gap(p, chain[i + 1]) - gap(chain[i], chain[i + 1]);
+    if (extra < cost) { cost = extra; best = i; }
+  }
+  v.pts.splice(best, 0, p);
+  reroute();
+}
+/* 経由地を通るルートを経路探索サーバーから取得し、地図へ反映する。 */
+async function reroute() {
+  const v = state.via;
+  if (!v) return;
+  const seq = ++viaSeq, a = siteByName.get(v.from), b = siteByName.get(v.to);
+  const stops = [[a.lat, a.lon], ...v.pts, [b.lat, b.lon]].map(p => `${p[1].toFixed(6)},${p[0].toFixed(6)}`).join(";");
+  v.note = "ルートを取得中…";
+  drawVia();
+  try {
+    const res = await fetch(`${String(D.routeServer || "https://router.project-osrm.org").replace(/\/+$/, "")}/route/v1/driving/${stops}?overview=full&geometries=geojson&continue_straight=false`);
+    const body = await res.json();
+    if (seq !== viaSeq || state.via !== v) return;
+    if (body.code !== "Ok" || !body.routes || !body.routes.length) throw new Error(body.code || "NoRoute");
+    const route = body.routes[0];
+    const record = {
+      from: v.from, to: v.to, mode: TRUCK, a: [a.lat, a.lon], b: [b.lat, b.lon],
+      km: Math.round(route.distance / 10) / 100, min: Math.round(route.duration / 6) / 10,
+      line: simplifyLine(route.geometry.coordinates, D.routeTolerance ?? 10).map(p => [+p[1].toFixed(5), +p[0].toFixed(5)]),
+      via: v.pts.map(p => [...p]),
+    };
+    const at = D.roads.findIndex(r => r.from === v.from && r.to === v.to && (r.mode || TRUCK) === TRUCK);
+    if (at >= 0) D.roads[at] = record; else D.roads.push(record);
+    roadIndex.set(roadKey(v.from, v.to, TRUCK), record);
+    v.note = `道路距離 ${num(record.km, 1)} km`;
+    viaSaveFlag();
+    drawMap();
+  } catch (err) {
+    if (seq !== viaSeq || state.via !== v) return;
+    v.note = "ルートを取得できませんでした。インターネット接続を確認し、経由地を動かして再試行してください。";
+    drawVia();
+  }
+}
+function drawVia() {
+  if (!viaLayer) return;
+  viaLayer.clearLayers();
+  const v = state.via;
+  if (!v) return;
+  $("via-text").textContent = `「${shortName(v.from)} → ${shortName(v.to)}」を修正中：通したい道路の上をクリックして経由地を追加（ドラッグで移動、クリックで削除）`;
+  $("via-note").textContent = v.note;
+  v.pts.forEach((p, i) => {
+    const m = L.marker(p, {draggable: true, keyboard: false, icon: L.divIcon({className: "", html: `<div class="via-pin">${i + 1}</div>`, iconSize: [18, 18], iconAnchor: [9, 9]})}).addTo(viaLayer);
+    m.bindTooltip("ドラッグで移動 / クリックで削除");
+    m.on("click", e => { L.DomEvent.stopPropagation(e); v.pts.splice(i, 1); reroute(); });
+    m.on("dragend", () => { const ll = m.getLatLng(); v.pts[i] = [+ll.lat.toFixed(6), +ll.lng.toFixed(6)]; reroute(); });
+  });
+}
+/* 経由地をファイルへ書き出す。輸送ルートフォルダに置くと、ノートブックの次回実行で同じルートになる。 */
+function saveViaFile() {
+  const items = D.roads.filter(r => r.via && r.via.length).map(r => ({from: r.from, to: r.to, via: r.via}));
+  downloadBlob("道路ルート_経由地.json", new Blob([JSON.stringify(items, null, 1)], {type: "application/json"}));
+}
+
 /* 吹き出し（吹き出しversion2の項目構成） */
 function edgePopupHtml(from, to, legs) {
   const byCode = new Map();
   for (const l of legs) { if (!byCode.has(l.code)) byCode.set(l.code, []); byCode.get(l.code).push(l); }
   const total = legs.reduce((a, l) => a + l.volume, 0);
   const perDay = [...byCode.keys()].reduce((a, c) => a + ((trip(c) || {}).count || 0), 0);
+  const mode = legs.length ? modeOf(legs[0].code) : TRUCK;
+  const road = roadFor(from, to, mode);
+  const breakdown = road && road.parts && road.parts.length > 1
+    ? `<br>内訳: ${road.parts.map(p => `${PART_LABEL[p.mode]} ${num(p.km, 1)} km`).join(" ＋ ")}${road.terminals && road.terminals.length ? `（${road.terminals.map(esc).join(" → ")}）` : ""}` : "";
   const summary = `<table>
     <tr><th style="width:20%"></th><th class="c">From</th><th class="c">To</th></tr>
     <tr><th>選択区間</th><td>${esc(from)}</td><td>${esc(to)}</td></tr>
     <tr><th>便数</th><td colspan="2">${byCode.size}便（計 ${num(perDay, 0)} 便/日）</td></tr>
-    <tr><th>区間総荷量</th><td colspan="2">${num(total)} ${esc(UNIT)}</td></tr>
-  </table>`;
+    <tr><th>区間総荷量</th><td colspan="2">${num(total)} ${esc(UNIT)}</td></tr>${road ? `
+    <tr><th>輸送手段</th><td colspan="2">${esc(mode)}</td></tr>
+    <tr><th>${mode === TRUCK ? "道路距離" : "距離"}</th><td colspan="2">${num(road.km, 1)} km${mode === TRUCK ? `（所要時間の目安 ${num(road.min, 0)} 分）` : ""}${road.via && road.via.length ? ` ／ 経由地 ${road.via.length} か所で修正済み` : ""}${breakdown}</td></tr>` : `
+    <tr><th>輸送手段</th><td colspan="2">${esc(mode)}</td></tr>`}
+  </table>
+  <div class="site-action" style="margin:6px 0 10px">${mode === TRUCK
+    ? `<button class="btn" data-via-from="${esc(from)}" data-via-to="${esc(to)}">道路ルートを修正</button>`
+    : `<span style="color:var(--ink-2)">${esc(mode)}の経路は、ノートブックの設定（港・貨物駅）で決まります。</span>`}</div>`;
   let i = 0;
   const sections = [...byCode.entries()].map(([code, list]) => {
     i += 1;
@@ -614,6 +895,7 @@ function edgePopupHtml(from, to, legs) {
       <tr><th>便コード</th><td colspan="3">${esc(code)}</td><th colspan="2">便総荷量</th><td colspan="2">${num(volume)} ${esc(UNIT)}</td></tr>
       <tr><th>便名称</th><td colspan="7">${esc(t.name || "未入力")}</td></tr>
       <tr><th>便数(便/日)</th><td colspan="3">${val(t.count, " 便/日")}</td><th colspan="2">車格</th><td colspan="2">${esc(t.cls || "未入力")}</td></tr>
+      <tr><th>輸送手段</th><td colspan="7">${esc(modeOf(code))}</td></tr>
       <tr><th>車数</th><td colspan="3">${val(t.vehicles, " 台")}</td><th colspan="2">人数</th><td colspan="2">${val(t.drivers, " 人")}</td></tr>
       <tr><th rowspan="2">積載率(%)</th><th class="c">計画</th><td colspan="2">${val(t.planned, "%", 1)}</td><th rowspan="2">料金(円/便)</th><th class="c">昼</th><td colspan="2">${val(t.day, " 円")}</td></tr>
       <tr><th class="c">実績</th><td colspan="2">${val(t.actual, "%", 1)}</td><th class="c">夜</th><td colspan="2">${val(t.night, " 円")}</td></tr>
@@ -651,9 +933,10 @@ function showEdgeOnMap(from, to) {
   const a = siteByName.get(from), b = siteByName.get(to);
   state.preset = "";
   presetButtons();
-  map.fitBounds([[a.lat, a.lon], [b.lat, b.lon]], {padding: [120, 120], maxZoom: 12, animate: false});
+  const road = state.shape === "road" ? roadFor(from, to, modeOf(g.legs[0].code)) : null;
+  map.fitBounds(road ? L.latLngBounds(road.line) : [[a.lat, a.lon], [b.lat, b.lon]], {padding: [120, 120], maxZoom: 12, animate: false});
   drawMap();
-  openEdgePopup(g, L.latLng((a.lat + b.lat) / 2, (a.lon + b.lon) / 2));
+  openEdgePopup(g, road ? L.latLng(road.line[road.line.length >> 1]) : L.latLng((a.lat + b.lat) / 2, (a.lon + b.lon) / 2));
 }
 
 /* ---------- 分析タブ ---------- */
@@ -776,7 +1059,7 @@ function downloadCsv(id, name) {
 
 /* ---------- 便タブ ---------- */
 const TRIP_COLS = [
-  {k: "code", label: "便コード"}, {k: "name", label: "便名称"}, {k: "cls", label: "車格"},
+  {k: "code", label: "便コード"}, {k: "name", label: "便名称"}, {k: "cls", label: "車格"}, {k: "mode", label: "輸送手段"},
   {k: "count", label: "便数/日", num: true, d: 0}, {k: "vehicles", label: "車数", num: true, d: 0}, {k: "drivers", label: "人数", num: true, d: 0},
   {k: "planned", label: "計画%", num: true, d: 1}, {k: "actual", label: "実績%", num: true, d: 1}, {k: "gap", label: "差pt", num: true, d: 1},
   {k: "sections", label: "区間", num: true, d: 0}, {k: "routes", label: "経路", num: true, d: 0}, {k: "volume", label: "便総荷量", num: true},
@@ -903,7 +1186,7 @@ function renderActive() {
 
 const TABS = [["map", "物流地図"], ["analysis", "分析"], ["trips", "便"], ["detail", "明細"], ["quality", "データ検証"], ["edit", "データ編集"]];
 function switchTab(tab) {
-  if (tab !== "map") stopPick();
+  if (tab !== "map") { stopPick(); stopVia(); }
   state.tab = tab;
   document.querySelectorAll("#tabs button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === tab));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === `panel-${tab}`));
@@ -955,6 +1238,13 @@ function bindEvents() {
     if (editClick(b)) return;
     if (d.tab) switchTab(d.tab);
     else if (d.preset) goPreset(d.preset);
+    else if (b.id === "server-save-open") openServerSave();
+    else if (b.id === "save-cancel") $("save-dialog").close();
+    else if (d.shape) { setShape(d.shape); if (d.shape !== "road") stopVia(); if (map) map.closePopup(); drawMap(); }
+    else if (d.viaFrom) startVia(d.viaFrom, d.viaTo);
+    else if (b.id === "via-done") stopVia();
+    else if (b.id === "via-clear") { if (state.via) { state.via.pts = []; reroute(); } }
+    else if (b.id === "via-save") saveViaFile();
     else if (d.mode) {
       state.mode = d.mode;
       document.querySelectorAll("#mode button").forEach(x => x.setAttribute("aria-pressed", x === b));
@@ -997,6 +1287,9 @@ function bindEvents() {
 }
 
 function init() {
+  initServerBar();
+  setShape(state.shape);
+  viaSaveFlag();
   $("title").textContent = D.title;
   initEditState();
   updateMeta();
@@ -1042,7 +1335,7 @@ function initEditState() {
       })),
       trips: D.tripOrder.map(code => {
         const t = D.trips[code];
-        return {code, name: nz(t.name), cls: nz(t.cls), count: nz(t.count), drivers: nz(t.drivers), vehicles: nz(t.vehicles),
+        return {code, name: nz(t.name), cls: nz(t.cls), mode: normMode(t.mode), count: nz(t.count), drivers: nz(t.drivers), vehicles: nz(t.vehicles),
           planned: nz(t.planned), actual: nz(t.actual), day: nz(t.day), night: nz(t.night)};
       }),
     };
@@ -1144,7 +1437,7 @@ function normalizeData() {
     tripRows.get(code).push(i);
     if (hasKey(trips, code)) return;
     tripOrder.push(code);
-    trips[code] = {name: cleanStr(t.name), cls: cleanStr(t.cls), count: n(t.count), drivers: n(t.drivers), vehicles: n(t.vehicles), planned: n(t.planned), actual: n(t.actual), day: n(t.day), night: n(t.night)};
+    trips[code] = {name: cleanStr(t.name), cls: cleanStr(t.cls), mode: normMode(t.mode), count: n(t.count), drivers: n(t.drivers), vehicles: n(t.vehicles), planned: n(t.planned), actual: n(t.actual), day: n(t.day), night: n(t.night)};
   });
   for (const [code, list] of tripRows) {
     if (list.length > 1) {
@@ -1250,7 +1543,7 @@ function pruneFilters() {
 }
 
 function updateMeta() {
-  const flag = editDirty ? "　【編集あり・Excel未反映】" : "";
+  const flag = editDirty ? (SERVER ? "　【未保存の編集あり】" : "　【編集あり・Excel未反映】") : "";
   $("meta").textContent = `${D.sources.join(" / ")}　作成 ${D.generated}　単位 ${UNIT}${flag}`;
 }
 function updateQualityTab() {
@@ -1267,7 +1560,7 @@ function editCols(kind) {
     {f: "lon", label: "経度", xls: "lon", num: true, w: 124}, {f: "region", label: "地域", xls: "region", w: 190},
   ];
   if (kind === "trips") return [
-    {f: "code", label: "便コード", xls: "便コード", w: 74}, {f: "name", label: "便名称", xls: "便名称", w: 300}, {f: "cls", label: "車格", xls: "車格", w: 56},
+    {f: "code", label: "便コード", xls: "便コード", w: 74}, {f: "name", label: "便名称", xls: "便名称", w: 300}, {f: "cls", label: "車格", xls: "車格", w: 56}, {f: "mode", label: "輸送手段", xls: "輸送手段", w: 84},
     {f: "count", label: "便数", xls: "便数", num: true, w: 62}, {f: "drivers", label: "人数", xls: "人数", num: true, w: 58}, {f: "vehicles", label: "車数", xls: "車数", num: true, w: 58},
     {f: "planned", label: "積載率計画(%)", xls: "積載率計画", num: true, scale: 100, w: 96}, {f: "actual", label: "積載率実績(%)", xls: "積載率実績", num: true, scale: 100, w: 96},
     {f: "day", label: "料金昼(円)", xls: "料金昼", num: true, w: 84}, {f: "night", label: "料金夜(円)", xls: "料金夜", num: true, w: 84},
@@ -1434,7 +1727,7 @@ function commitEdit(input) {
 
 function newRow(kind) {
   if (kind === "sites") return {site: "", lat: "", lon: "", region: ""};
-  if (kind === "trips") return {code: "", name: "", cls: "", count: "", drivers: "", vehicles: "", planned: "", actual: "", day: "", night: ""};
+  if (kind === "trips") return {code: "", name: "", cls: "", mode: TRUCK, count: "", drivers: "", vehicles: "", planned: "", actual: "", day: "", night: ""};
   return {mno: nextMno(), split: "1", fc: "", fa: "", fp: "000", tc: "", ta: "", tp: "000", volume: "", vias: pad([], E.slots - 1), codes: pad([], E.slots)};
 }
 function nextMno() {
@@ -1449,6 +1742,7 @@ function nextSplit(mno) {
 /* 地図をクリックして拠点の位置を指定する。 */
 let pickIndex = null;
 function startPick(i) {
+  stopVia();
   pickIndex = i;
   switchTab("map");
   const s = E.sites[i];
@@ -1632,9 +1926,64 @@ function editedHtml() {
   const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())} ${p(now.getHours())}:${p(now.getMinutes())}:${p(now.getSeconds())}`;
   const payload = {...D, generated: `${stamp}（編集済み）`, editState: {slots: E.slots, sites: E.sites, routes: E.routes, trips: E.trips}};
   const json = JSON.stringify(payload).replace(/</g, "\\u003c");
+  // サーバーが差し込んだログイン情報は、保存するHTMLに残さない
+  const raw = RAW_HTML.replace(/<script id="server-context">[\s\S]*?<\/script>\n?/, "");
   const open = '<script id="payload" type="application/json">';
-  const a = RAW_HTML.indexOf(open) + open.length, b = RAW_HTML.indexOf("</" + "script>", a);
-  return RAW_HTML.slice(0, a) + json + RAW_HTML.slice(b);
+  const a = raw.indexOf(open) + open.length, b = raw.indexOf("</" + "script>", a);
+  return raw.slice(0, a) + json + raw.slice(b);
+}
+
+/* ---------- サーバー連携（server/app.py から配信されたときだけ働く） ---------- */
+const SERVER = window.FLOWMAP_SERVER || null;
+function initServerBar() {
+  if (!SERVER) return;
+  const bar = $("server-bar"), links = [];
+  if (SERVER.canEdit) links.push(`<button class="btn primary" id="server-save-open">変更をサーバーに保存</button>`);
+  else links.push(`<span>閲覧専用</span>`);
+  if (SERVER.isAdmin) links.push(`<a href="/admin">アカウント管理</a>`, `<a href="/admin/log">操作ログ</a>`);
+  links.push(`<a href="/account">パスワード変更</a>`, `<span>${esc(SERVER.user)}（${esc(SERVER.roleLabel)}）</span>`,
+    `<form method="post" action="/logout"><input type="hidden" name="csrf" value="${esc(SERVER.csrf)}"><button class="link-btn">ログアウト</button></form>`);
+  bar.innerHTML = links.join("");
+  bar.classList.add("on");
+  $("save-form").addEventListener("submit", e => { e.preventDefault(); submitServerSave(); });
+}
+function openServerSave() {
+  if (!SERVER || !SERVER.canEdit) return;
+  const errors = D.report.filter(r => r["レベル"] === "エラー").length;
+  $("save-who").textContent = `${SERVER.user} として保存します。保存した内容は、ほかの利用者にも表示されます。`;
+  $("save-password").value = "";
+  $("save-error").textContent = errors ? `データにエラーが ${errors} 件あります。「データ検証」タブで確認し、修正してから保存してください。` : "";
+  $("save-submit").disabled = errors > 0;
+  $("save-dialog").showModal();
+  $("save-password").focus();
+}
+async function submitServerSave() {
+  const button = $("save-submit"), error = $("save-error");
+  button.disabled = true;
+  error.textContent = "";
+  try {
+    const payload = {...D, editState: {slots: E.slots, sites: E.sites, routes: E.routes, trips: E.trips}};
+    const res = await fetch("/api/save", {
+      method: "POST", credentials: "same-origin",
+      headers: {"Content-Type": "application/json", "X-CSRF-Token": SERVER.csrf},
+      body: JSON.stringify({password: $("save-password").value, comment: $("save-comment").value, payload}),
+    });
+    const body = await res.json().catch(() => ({ok: false, message: "サーバーから応答がありません。"}));
+    if (!body.ok) { error.textContent = body.message || "保存できませんでした。"; return; }
+    D.generated = body.generated;
+    editDirty = false;
+    clearDraft();
+    updateMeta();
+    $("save-comment").value = "";
+    $("save-dialog").close();
+    editNote = `サーバーに保存しました（${body.message}）。`;
+    if (state.tab === "edit") renderEdit();
+  } catch (err) {
+    error.textContent = "サーバーに接続できませんでした。";
+  } finally {
+    $("save-password").value = "";
+    button.disabled = false;
+  }
 }
 function saveEditedHtml() {
   const now = new Date(), p = v => String(v).padStart(2, "0");
@@ -1654,7 +2003,7 @@ const FIELD_ALIASES = {
   sites: {site: ["site", "拠点", "拠点名"], lon: ["lon", "経度", "longitude"], lat: ["lat", "緯度", "latitude"], region: ["region", "地域"]},
   trips: {
     code: ["便コード", "ルートNo", "route_no"], name: ["便名称", "便名", "route_name"],
-    cls: ["車格", "車両格", "車両クラス", "vehicle_class", "truck_class"], count: ["便数", "便数(便/日)", "運行便数"],
+    cls: ["車格", "車両格", "車両クラス", "vehicle_class", "truck_class"], mode: ["輸送手段", "輸送モード", "輸送方法", "mode"], count: ["便数", "便数(便/日)", "運行便数"],
     planned: ["積載率計画", "計画積載率", "積載率計画(%)"], actual: ["積載率実績", "実績積載率", "積載率実績(%)"],
     day: ["料金昼", "昼料金", "料金昼(円)"], night: ["料金夜", "夜料金", "料金夜(円)"],
     drivers: ["人数", "ドライバー数", "運転者数"], vehicles: ["車数", "投入車数", "車両数"],
@@ -1902,7 +2251,7 @@ const importKey = {
 };
 const IMPORT_FIELDS = {
   sites: ["lat", "lon", "region"],
-  trips: ["name", "cls", "count", "drivers", "vehicles", "planned", "actual", "day", "night"],
+  trips: ["name", "cls", "mode", "count", "drivers", "vehicles", "planned", "actual", "day", "night"],
 };
 const sameValue = (a, b) => {
   if (blank(a) && blank(b)) return true;
