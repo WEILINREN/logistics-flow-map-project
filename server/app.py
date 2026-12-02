@@ -460,11 +460,13 @@ def dashboard():
 
 
 # 変更内容の比較に使う項目名
-SITE_FIELDS = {"lat": "緯度", "lon": "経度", "region": "地域"}
-TRIP_FIELDS = {"name": "便名称", "cls": "車格", "mode": "輸送手段", "count": "便数", "drivers": "人数", "vehicles": "車数",
+SITE_FIELDS = {"site": "拠点名", "lat": "緯度", "lon": "経度", "region": "地域", "note": "備考"}
+TRIP_FIELDS = {"name": "便名称", "note": "備考", "cls": "車格", "mode": "輸送手段", "count": "便数", "drivers": "人数", "vehicles": "車数",
                "planned": "積載率計画", "actual": "積載率実績", "day": "料金昼", "night": "料金夜"}
-ROUTE_FIELDS = {"fc": "From_会社名称", "fa": "From_工区", "fp": "From_出荷場", "tc": "To_会社名称", "ta": "To_工区",
-                "tp": "To_受入場", "volume": "荷量", "vias": "中継", "codes": "便コード"}
+ROUTE_FIELDS = {"fc": "From_会社名称", "fa": "From_工区", "fp": "From_引取場所", "farea": "From_エリア",
+                "tc": "To_会社名称", "ta": "To_工場", "tp": "To_受入場所", "tarea": "To_エリア", "ratio": "按分率",
+                "m3": "容積", "kg": "重量", "carts": "台車・パレット・納入器具数", "boxes": "N月箱(台車)数",
+                "codes": "便コード", "rc": "中継地_会社名称", "ra": "中継地_工区"}
 
 
 def norm(value):
@@ -491,19 +493,9 @@ def norm(value):
 
 
 def edit_state(payload: dict) -> dict:
-    """比較する形（拠点・輸送ルート・便の行）を取り出す。編集前のデータからも同じ形を作る。"""
+    """比較する形（拠点マスタ・ルーティングマスター・便の行）を取り出す。編集前はノートブックが入れた元の行を使う。"""
 
-    state = payload.get("editState")
-    if state:
-        return state
-    trips = payload.get("trips", {})
-    return {
-        "sites": [{"site": s["site"], "lat": s["lat"], "lon": s["lon"], "region": s.get("region")} for s in payload.get("sites", [])],
-        "routes": [{"mno": s["mNo"], "split": s["split"], "fc": s["fc"], "fa": s["fa"], "fp": s["fp"], "tc": s["tc"],
-                    "ta": s["ta"], "tp": s["tp"], "volume": s["volume"], "vias": s["nodes"][1:-1], "codes": s["codes"]}
-                   for s in payload.get("shipments", [])],
-        "trips": [{"code": code, **trips[code]} for code in payload.get("tripOrder", list(trips))],
-    }
+    return payload.get("editState") or payload.get("rows") or {"sites": [], "routes": [], "trips": []}
 
 
 def diff_rows(kind: str, old_rows, new_rows, key, fields: dict) -> list[dict]:
@@ -529,9 +521,10 @@ def diff_payloads(old: dict, new: dict) -> list[dict]:
     a, b = edit_state(old), edit_state(new)
     text = lambda v: "" if norm(v) is None else str(v).strip()
     route_key = lambda r: f"M-NO {text(r.get('mno'))} / 分割NO {text(r.get('split'))}" if text(r.get("mno")) else ""
-    changes = diff_rows("拠点", a["sites"], b["sites"], lambda r: text(r.get("site")), SITE_FIELDS)
+    site_key = lambda r: " / ".join(x for x in (text(r.get("company")), text(r.get("area"))) if x)
+    changes = diff_rows("拠点", a["sites"], b["sites"], site_key, SITE_FIELDS)
     changes += diff_rows("便情報", a["trips"], b["trips"], lambda r: text(r.get("code")), TRIP_FIELDS)
-    changes += diff_rows("輸送ルート", a["routes"], b["routes"], route_key, ROUTE_FIELDS)
+    changes += diff_rows("ルーティング", a["routes"], b["routes"], route_key, ROUTE_FIELDS)
     via = lambda payload: [{"key": f"{r['from']} → {r['to']}", "via": r.get("via") or []}
                            for r in payload.get("roads", []) if r.get("mode", "トラック") == "トラック"]
     changes += [c for c in diff_rows("道路ルート", via(old), via(new), lambda r: r["key"], {"via": "経由地"}) if c["type"] == "変更"]

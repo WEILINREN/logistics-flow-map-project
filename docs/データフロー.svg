@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 640" width="1080" height="640" font-family="-apple-system, 'Hiragino Sans', 'PingFang SC', 'Yu Gothic UI', 'Microsoft YaHei', sans-serif" font-size="12" role="img" aria-labelledby="t d">
   <title id="t">工場間物流フローマップ 数据流</title>
-  <desc id="d">Excel 源数据经 Notebook 校验、汇总、取路线后生成单个 HTML，再由服务器加上登录、保存和日志后提供给浏览器；修改通过导出 Excel 和经由地文件回到源数据。</desc>
+  <desc id="d">CSV・Excel 源数据经 Notebook 校验、汇总、取路线后生成单个 HTML，再由服务器加上登录、保存和日志后提供给浏览器；修改通过导出 CSV・Excel 和经由地文件回到源数据。</desc>
   <defs>
     <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#52514e"/></marker>
     <marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#b3541e"/></marker>
@@ -9,7 +9,7 @@
 
   <!-- 列标题 -->
   <g font-size="13" font-weight="700" fill="#1c1c1a">
-    <text x="130" y="30" text-anchor="middle">① 源数据（Excel）</text>
+    <text x="130" y="30" text-anchor="middle">① 源数据（CSV・Excel）</text>
     <text x="385" y="30" text-anchor="middle">② Notebook</text>
     <text x="675" y="30" text-anchor="middle">③ 产出（出力/）</text>
     <text x="945" y="30" text-anchor="middle">④ 服务器（server/）</text>
@@ -23,9 +23,9 @@
     <rect x="40" y="250" width="180" height="44" rx="6" stroke-dasharray="5 3"/>
   </g>
   <g fill="#1c1c1a" text-anchor="middle">
-    <text x="130" y="79">輸送ルート_version2.xlsx</text><text x="130" y="95" fill="#52514e" font-size="11">経路（M-NO・中継・便コード・荷量）</text>
-    <text x="130" y="133">便情報version2.xlsx</text><text x="130" y="149" fill="#52514e" font-size="11">便（車格・費用・輸送手段）</text>
-    <text x="130" y="187" font-size="10.5">Site_Location_Data_version2.xlsx</text><text x="130" y="203" fill="#52514e" font-size="11">拠点（緯度・経度）</text>
+    <text x="130" y="79">ルーティングマスター.csv</text><text x="130" y="95" fill="#52514e" font-size="11">経路・中継地・便コード・数量</text>
+    <text x="130" y="133">便コード一覧 ＋ 便情報</text><text x="130" y="149" fill="#52514e" font-size="11">便（便名称・車格・輸送手段）</text>
+    <text x="130" y="187">拠点マスタ.xlsx</text><text x="130" y="203" fill="#52514e" font-size="11">会社名称＋工区 → 拠点・座標</text>
     <text x="130" y="269">道路ルート_経由地.json</text><text x="130" y="285" fill="#52514e" font-size="11">人工指定的必经点（可选）</text>
   </g>
 
@@ -38,7 +38,7 @@
     <rect x="280" y="244" width="210" height="44" rx="6"/>
   </g>
   <g fill="#1c1c1a" text-anchor="middle">
-    <text x="385" y="83">1. 读取与校验</text><text x="385" y="99" fill="#52514e" font-size="11">拆成 経路 / 区間；有エラー即停止</text>
+    <text x="385" y="83">1. 读取与校验</text><text x="385" y="99" fill="#52514e" font-size="11">拆成 経路 / 区間；エラー行は除外</text>
     <text x="385" y="143">2. 汇总</text><text x="385" y="159" fill="#52514e" font-size="11">据点・区間・便的荷量与费用</text>
     <text x="385" y="203">3. 取路线</text><text x="385" y="219" fill="#52514e" font-size="11">按 出发地＋到达地＋輸送手段</text>
     <text x="385" y="263">4. 嵌入模板，合成 HTML</text><text x="385" y="279" fill="#52514e" font-size="11">数据以 JSON 形式写进页面</text>
@@ -119,7 +119,7 @@
   </g>
   <g fill="#b3541e" font-size="11">
     <text x="470" y="533" text-anchor="middle">「経由地を保存」下载文件，放进 輸送ルート/ 文件夹</text>
-    <text x="470" y="583" text-anchor="middle">「Excel保存」导出后替换源文件，再运行 Notebook（Excel 始终是唯一的源头）</text>
+    <text x="470" y="583" text-anchor="middle">「CSV保存 / Excel保存」导出后替换源文件，再运行 Notebook（源文件始终是唯一的源头）</text>
   </g>
 
   <!-- 图例 -->
